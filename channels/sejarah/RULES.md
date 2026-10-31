@@ -3,7 +3,8 @@
 No mascot. Theme **arsip** (aged archive paper, sepia, serif titles on paper strips, typewriter captions, an
 oxblood archive stamp). The picture is carried by realistic props drawn in code: gradients, soft blurred
 shadows, highlights (old maps, coins, letters with seals, quill and ink, compass, ships, lanterns, spice sacks,
-sepia photo frames, a timeline ribbon). Channel name and handle are not chosen yet (`channel.json`).
+sepia photo frames, a timeline ribbon). Channel: **Jejak Arsip** (`@jejakarsip`), greeting "Yuk, kita telusuri!"
+(`channel.json`).
 
 These rules are stricter than `AGENTS.md` and win over it.
 
@@ -31,6 +32,25 @@ These rules are stricter than `AGENTS.md` and win over it.
   `tokoh` (one person's role, with dates), `mitos sejarah` (a popular belief → stamp `TERCATAT` / `BELUM
   TERBUKTI` → the record).
 - Stamps use the seal style of the theme: `TERCATAT`, `ARSIP`, `BELUM TERBUKTI`, `MENURUT CERITA`.
+
+## Layout (arsip): one readable hero per beat
+Paper on paper gets busy and pale fast. Every still must pass these, checked at phone size (a 270 px wide copy):
+- **One hero per beat.** Each line has one main object (a photo print, a document, a map, a prop) that fills
+  60–85 % of the frame width (650–920 px on screen) between screen y 560 and 1380. Other pieces are small,
+  behind or beside it, and leave with the beat; never more than three pieces on screen.
+- **Readable text.** Anything the viewer should read is at least 40 px on screen (world size × zoom): card
+  bodies 40–48 px, card titles 52–64 px, labels 34 px minimum. Fine print that only adds texture (ledger lines,
+  stamps, handwriting) may be smaller, but then it must not carry a fact. Write at most three short lines per
+  card; the narration and headline carry the rest.
+- **Nothing cut by the frame edge** except a deliberate background layer (a map or paper running off-frame).
+  Keep heroes 60 px inside the frame and out of the Shorts UI (x > 960 between y 1000 and 1700).
+- **Frame 0 hooks.** The headline is on from t = 0 and the hero of line 1 is already big and centred; no
+  empty or half-faded opening.
+- **Contrast.** Behind the hero, darken the paper a little (a soft vignette or a darker desk tone) so it lifts
+  off the page; one accent colour per video (oxblood by default) for stamps, threads and the key word.
+- **Archive photos are heroes**, shown at 650 px wide or more with their caption and credit; never a thumbnail
+  in a corner.
+- **Move every 3–5 s**: a camera push, a new hero sliding in, or a thread drawing to the next one.
 
 ## Real archive images (exception to "everything is drawn" in AGENTS.md)
 - This channel may use real photos, maps, paintings and documents, but only with a clear reuse license:

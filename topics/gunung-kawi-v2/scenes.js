@@ -22,10 +22,12 @@ const DEFS = '';
 const ASSET = '../topics/gunung-kawi-v2/assets/';
 const PHOTOS = {
   kawi: { src: 'kawi-1900.jpg', w: 3840, h: 1982, crop: [470, 320, 1390, 1080], sepia: 1, gain: 1.45,
-    caption: 'Gunung Kawi dari lembah Malang, ±1900–1935', credit: 'Foto: N. Keasberry / Rijksmuseum (CC0)' },
+    caption: ['Gunung Kawi dari lembah Malang', '±1900–1935'], credit: 'Foto: N. Keasberry / Rijksmuseum (CC0)' },
   keraton: { src: 'keraton-kawi.jpg', w: 1920, h: 1440, crop: [0, 0, 1920, 1440], sepia: 0.75, gain: 1.1,
-    caption: 'Keraton Gunung Kawi, kawasan Gunung Kawi, 2014', credit: 'Foto: Javanesecode, CC BY-SA 4.0' },
+    caption: ['Keraton Gunung Kawi, 2014'], credit: 'Foto: Javanesecode, CC BY-SA 4.0' },
 };
+// readable sizes (world units); each beat's camera puts its hero at ~800 px wide, so these land at 36-48 px
+const CAP = 30, CREDIT = 24;
 // sepia (a = 1) or partly sepia (a < 1) as a colour matrix, with a little extra contrast
 function sepiaFilter(id, a, gain = 1.08) {
   const S = [0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131], I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -37,7 +39,8 @@ function sepiaFilter(id, a, gain = 1.08) {
 function photoPrint(key, x, y, w, h, rot, t, t0, { z1 = 1.12, panX = 0 } = {}) {
   const ph = PHOTOS[key], [cx, cy, cw, ch] = ph.crop, k = P(t, t0, 9, E.lin), z = lerp(1, z1, k);
   const vw = cw / z, vh = ch / z, vx = cx + (cw - vw) / 2 + panX * k, vy = cy + (ch - vh) / 2;
-  const sf = uid('sp'), vg = uid('vg'), pw = w + 44, phh = h + 120, paper = raggedRect(pw, phh, 31);
+  const lines = ph.caption.length, capH = 30 + lines * (CAP + 8) + CREDIT + 14;
+  const sf = uid('sp'), vg = uid('vg'), pw = w + 44, phh = h + capH + 44, paper = raggedRect(pw, phh, 31);
   let s = `<defs>${sepiaFilter(sf, ph.sepia, ph.gain)}${rg(vg, ['#000000', '#000000', '#2A1A0A'], '50%', '50%', '75%')}</defs>`;
   s += `<g transform="translate(0 ${f((phh - h) / 2 - 22)})">${dropShadow(paper, 16, 22, 0.38)}<path d="${paper}" fill="#F4EDDC"/><path d="${paper}" fill="none" stroke="#B9A47C" stroke-width="1.5"/></g>`;
   s += `<svg x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" preserveAspectRatio="xMidYMid slice">` +
@@ -45,7 +48,8 @@ function photoPrint(key, x, y, w, h, rot, t, t0, { z1 = 1.12, panX = 0 } = {}) {
   s += `<rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" fill="url(#${vg})" opacity="0.22"/>` +
     `<rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" fill="none" stroke="#2A1A0A" stroke-width="2" opacity="0.6"/>`;
   [0.2, 0.55, 0.8].forEach((u, i) => s += `<path d="M${f(-w / 2 + w * u)},${f(-h / 2)} l${f(8 - i * 6)},${f(h)}" stroke="#fff" stroke-width="1.2" opacity="0.22"/>`);
-  s += typed(ph.caption, -w / 2, h / 2 + 34, 23, C.ink2) + typed(ph.credit, -w / 2, h / 2 + 68, 22, C.sepia, 'start', 700);
+  ph.caption.forEach((c, i) => s += typed(c, -w / 2, h / 2 + 36 + i * (CAP + 8), CAP, C.ink2));
+  s += typed(ph.credit, -w / 2, h / 2 + 40 + lines * (CAP + 8), CREDIT, C.sepia, 'start', 700);
   [[-w / 2 + 30, -h / 2 - 4, -32], [w / 2 - 30, -h / 2 - 4, 30]].forEach(([tx, ty, tr]) =>
     s += `<rect x="-70" y="-20" width="140" height="40" fill="#EFE4C4" opacity="0.72" transform="translate(${f(tx)} ${f(ty)}) rotate(${tr})"/>` +
       `<rect x="-70" y="-20" width="140" height="40" fill="none" stroke="#C8B78F" stroke-width="1" opacity="0.6" transform="translate(${f(tx)} ${f(ty)}) rotate(${tr})"/>`);
@@ -64,8 +68,8 @@ function kawiMap(t) {
     m += `<path d="${d}Z" fill="none" stroke="${C.sepia}" stroke-width="${k ? 2.5 : 3.5}" opacity="${f(0.75 - k * 0.06)}"/>`;
   }
   m += `<path d="M-380,300 C-200,250 -120,330 40,280 C180,240 260,330 400,300" fill="none" stroke="#5E7A86" stroke-width="7" opacity="0.6"/>`;
-  m += serif('G. KAWI', 40, -60, 34, C.ink2, 800, 'middle', 'letter-spacing="4"') + serif('Kabupaten Malang', -230, -360, 30, C.sepia, 600, 'start', 'font-style="italic"');
-  m += serif('Wonosari', 150, 120, 26, C.sepia, 600, 'middle', 'font-style="italic"') + `<circle cx="150" cy="150" r="7" fill="${C.ink2}"/>`;
+  m += serif('G. KAWI', 40, -60, 50, C.ink2, 800, 'middle', 'letter-spacing="4"') + serif('Kabupaten Malang', -330, -380, 40, C.sepia, 600, 'start', 'font-style="italic"');
+  m += serif('Wonosari', 150, 110, 40, C.sepia, 600, 'middle', 'font-style="italic"') + `<circle cx="150" cy="150" r="7" fill="${C.ink2}"/>`;
   // compass rose
   m += G(T(-260, 300, 1), 0.8, `<circle r="46" fill="none" stroke="${C.sepia}" stroke-width="2"/><path d="M0,-58 L10,0 L0,58 L-10,0 Z" fill="${C.sepia}"/><path d="M-58,0 L0,-8 L58,0 L0,8 Z" fill="${C.sepia}" opacity="0.6"/>` + serif('U', 0, -76, 22, C.sepia));
   // red ink circle around the pesarean, drawn by hand at "dimakamkan"
@@ -83,14 +87,14 @@ function ribbon(t) {
   if (p <= 0) return '';
   const xe = lerp(x0, x1, p);
   let s = `<defs>${lg(g, ['#B8473A', '#8C2B1F', '#5E1A12'])}</defs>`;
-  s += `<path d="M${x0 - 30},${y - 34} L${xe},${y - 34} L${xe + 26},${y} L${xe},${y + 34} L${x0 - 30},${y + 34} L${x0 - 10},${y} Z" fill="#000" opacity="0.3" filter="url(#b10)" transform="translate(10 14)"/>`;
-  s += `<path d="M${x0 - 30},${y - 34} L${xe},${y - 34} L${xe + 26},${y} L${xe},${y + 34} L${x0 - 30},${y + 34} L${x0 - 10},${y} Z" fill="url(#${g})"/>`;
+  s += `<path d="M${x0 - 30},${y - 46} L${xe},${y - 46} L${xe + 30},${y} L${xe},${y + 46} L${x0 - 30},${y + 46} L${x0 - 10},${y} Z" fill="#000" opacity="0.3" filter="url(#b10)" transform="translate(10 14)"/>`;
+  s += `<path d="M${x0 - 30},${y - 46} L${xe},${y - 46} L${xe + 30},${y} L${xe},${y + 46} L${x0 - 30},${y + 46} L${x0 - 10},${y} Z" fill="url(#${g})"/>`;
   s += `<path d="M${x0 - 20},${y - 26} L${xe},${y - 26}" stroke="#fff" stroke-width="2" opacity="0.3"/>`;
   [[K.y1825, x0 + 80, '1825'], [K.y1830, x1 - 90, '1830']].forEach(([tt, x, lab]) => {
     const q = pop(t, tt - 0.05, 0.4);
-    if (q.o && x < xe) s += G(T(x, y, q.s), q.o, `<circle r="40" fill="${C.card}" stroke="#5E1A12" stroke-width="4"/>` + serif(lab, 0, 2, 28, '#5E1A12', 800));
+    if (q.o && x < xe) s += G(T(x, y, q.s), q.o, `<circle r="54" fill="${C.card}" stroke="#5E1A12" stroke-width="4"/>` + serif(lab, 0, 2, 38, '#5E1A12', 800));
   });
-  if (p > 0.4) s += serif('PERANG JAWA', (x0 + x1) / 2, y, 30, C.card, 800, 'middle', `letter-spacing="5" opacity="${f(clamp((p - 0.4) * 3))}"`);
+  if (p > 0.4) s += serif('PERANG JAWA', (x0 + x1) / 2, y, 38, C.card, 800, 'middle', `letter-spacing="5" opacity="${f(clamp((p - 0.4) * 3))}"`);
   return s;
 }
 
@@ -99,24 +103,24 @@ function ribbon(t) {
 // family-tree letter with a wax seal
 function silsilah(t) {
   const n = [['Sultan Hamengkubuwono I', 'bertakhta 1755–1792', -200], ['keturunan', '', -60], ['R.M. Iman Soedjono', 'buyut', 110]];
-  let m = serif('Soerat Kekantjingan', 0, -255, 34, C.ink2, 800, 'middle', 'font-style="italic"') + `<path d="M-200,-222 L200,-222" stroke="${C.sepia}" stroke-width="2"/>`;
+  let m = serif('Soerat Kekantjingan', 0, -284, 42, C.ink2, 800, 'middle', 'font-style="italic"') + `<path d="M-200,-256 L200,-256" stroke="${C.sepia}" stroke-width="2"/>`;
   n.forEach(([a, b, yy], i) => {
     const q = pop(t, K.surat + 0.2 + i * 0.45, 0.4);
     if (!q.o) return;
-    if (i) m += `<path d="M0,${n[i - 1][2] + 34} L0,${yy - 34}" stroke="${C.sepia}" stroke-width="3" stroke-dasharray="${i === 1 ? '8 8' : '0'}" opacity="${f(q.o)}"/>`;
-    m += G(T(0, yy, q.s), q.o, `<rect x="-210" y="-32" width="420" height="64" rx="6" fill="#F8EEDA" stroke="${C.sepia}" stroke-width="2.5"/>` +
-      serif(a, 0, b ? -8 : 0, i === 1 ? 24 : 28, C.ink2, i === 1 ? 600 : 800) + (b ? typed(b, 0, 18, 18, C.sepia, 'middle') : ''));
+    if (i) m += `<path d="M0,${n[i - 1][2] + 44} L0,${yy - 44}" stroke="${C.sepia}" stroke-width="3" stroke-dasharray="${i === 1 ? '8 8' : '0'}" opacity="${f(q.o)}"/>`;
+    m += G(T(0, yy, q.s), q.o, `<rect x="-260" y="-42" width="520" height="84" rx="6" fill="#F8EEDA" stroke="${C.sepia}" stroke-width="2.5"/>` +
+      serif(a, 0, b ? -12 : 0, i === 1 ? 30 : 36, C.ink2, i === 1 ? 600 : 800) + (b ? typed(b, 0, 24, 26, C.sepia, 'middle') : ''));
   });
   for (let k = 0; k < 4; k++) m += `<path d="M-230,${190 + k * 22} L${120 - k * 40},${190 + k * 22}" stroke="${C.sepia}" stroke-width="2" opacity="0.35"/>`;
-  m += typed('Ngajogjakarta, 23 Juni 1964', -230, 285, 20, C.sepia);
+  m += typed('Ngajogjakarta, 23 Juni 1964', -300, 292, 28, C.sepia);
   // wax seal: an irregular red blob with a pressed ring (a generic emblem, not the palace's)
   const sp = pop(t, K.y1964, 0.35), g = uid('wx');
   let blob = '';
   for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2, r = 62 + 7 * Math.sin(a * 5) + 4 * Math.cos(a * 9); blob += `${i ? 'L' : 'M'}${f(r * Math.cos(a))},${f(r * Math.sin(a))}`; }
-  if (sp.o) m += G(T(190, 230, sp.s), sp.o, `<defs>${rg(g, C.wax)}</defs><path d="${blob}Z" transform="translate(6 8)" fill="#000" opacity="0.35" filter="url(#b4)"/><path d="${blob}Z" fill="url(#${g})"/>` +
+  if (sp.o) m += G(T(232, 228, sp.s), sp.o, `<defs>${rg(g, C.wax)}</defs><path d="${blob}Z" transform="translate(6 8)" fill="#000" opacity="0.35" filter="url(#b4)"/><path d="${blob}Z" fill="url(#${g})"/>` +
     `<circle r="40" fill="none" stroke="${C.wax[2]}" stroke-width="5" opacity="0.7"/><circle r="40" fill="none" stroke="#fff" stroke-width="2" opacity="0.25" transform="translate(-2 -2)"/>` +
     `<path d="M0,-24 L7,-7 L25,-7 L11,4 L16,22 L0,11 L-16,22 L-11,4 L-25,-7 L-7,-7 Z" fill="${C.wax[2]}" opacity="0.6"/>`);
-  return sheet(2300, 330, 640, 640, 2, m, { seed: 9 });
+  return sheet(2300, 330, 700, 660, 2, m, { seed: 9 });
 }
 
 // woven tray (tampah) with flower petals, and a bronze pot with incense sticks
@@ -151,7 +155,7 @@ function incense(x, y, t) {
 // a Javanese calendar page and a procession of silhouettes carrying a gunungan
 function suroPage(x, y) {
   const m = `<rect x="-200" y="-230" width="400" height="80" fill="${C.redInk}"/>` + serif('SURO', 0, -190, 40, C.card, 800, 'middle', 'letter-spacing="8"') +
-    serif('1', 0, 0, 200, C.ink2, 900) + typed('tahun baru Jawa', 0, 150, 26, C.sepia, 'middle');
+    serif('1', 0, 0, 200, C.ink2, 900) + typed('tahun baru Jawa', 0, 160, 36, C.sepia, 'middle');
   return sheet(x, y, 420, 500, -5, m, { seed: 13 });
 }
 function procession(t, x0, x1, y) {
@@ -179,8 +183,8 @@ function clipping(t) {
   let m = serif('Pengelola Pesarean:', -270, -210, 38, C.ink2, 800, 'start') + serif('"Bukan Pesugihan"', -270, -160, 44, C.ink2, 900, 'start', 'font-style="italic"');
   for (let k = 0; k < 12; k++) m += `<rect x="${k % 2 ? 20 : -270}" y="${-100 + Math.floor(k / 2) * 34}" width="${250 - (k % 3) * 30}" height="10" fill="${C.sepia}" opacity="0.35"/>`;
   const q = pop(t, K.berdoa - 0.1, 0.4);
-  if (q.o) m += G(T(0, 200, q.s), q.o, `<rect x="-270" y="-50" width="540" height="100" fill="${C.yellow}" opacity="0.45"/>` + typed('peziarah datang', -250, -16, 28, C.ink2) + typed('untuk berdoa', -250, 20, 28, C.ink2));
-  m += typed('Metro TV, 17 Juli 2026', -270, 285, 20, C.sepia);
+  if (q.o) m += G(T(0, 200, q.s), q.o, `<rect x="-270" y="-50" width="540" height="100" fill="${C.yellow}" opacity="0.45"/>` + typed('peziarah datang', -250, -18, 36, C.ink2) + typed('untuk berdoa', -250, 24, 36, C.ink2));
+  m += typed('Metro TV, 17 Juli 2026', -270, 285, 30, C.sepia);
   return sheet(4300, 0, 640, 660, 3, m, { seed: 21, cols: ['#F2EBDD', '#E3D7C0', '#CDBB98'] });
 }
 
@@ -226,21 +230,24 @@ function setup(D) {
   };
   // warm the browser's cache for the photos, so the first frames that show them are not blank
   Object.values(PHOTOS).forEach(ph => { const im = new Image(); im.src = ASSET + ph.src; });
-  const home = { x: -40, y: -520, z: 1.16 }, V = (x, y, z = 1.15) => ({ x, y, z });
+  // one hero per line: the camera frames each hero's box at about 800 px wide, between screen y 560 and 1380
+  const fit = ([x0, y0, x1, y1], zMax = 1.6) => {
+    const z = Math.min(zMax, 820 / (x1 - x0), 800 / (y1 - y0));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 70 / z, z };
+  };
+  const home = fit(BOX.kawi);
   setCamera([
     home,
-    { at: K.pesugihan - 0.3, dur: 0.7, ...V(120, -360, 1.08) },
-    { at: K.s2 - 0.1, dur: 0.7, ...V(60, 60, 1.05) },
-    { at: K.s3 - 0.2, dur: 0.9, ...V(1130, -420) },
-    { at: K.s4 - 0.2, dur: 0.7, ...V(1160, 40) },
-    { at: K.s5 - 0.2, dur: 0.7, ...V(1220, 330) },
-    { at: K.s6 - 0.2, dur: 0.9, ...V(2290, -420) },
-    { at: K.s7 - 0.2, dur: 0.7, ...V(2300, 300, 1.1) },
-    { at: K.s8 - 0.2, dur: 0.9, ...V(3320, -400, 1.1) },
-    { at: K.tionghoa - 0.4, dur: 0.6, ...V(3320, -20, 1.1) },
-    { at: K.s9 - 0.2, dur: 0.7, ...V(3380, 600, 1.08) },
-    { at: K.s10 - 0.2, dur: 0.9, ...V(4300, 20) },
-    { at: K.s11 - 0.2, dur: 1.1, ...V(2100, -80, 0.2) },
+    { at: K.s2 - 0.2, dur: 0.8, ...fit(BOX.map) },
+    { at: K.s3 - 0.2, dur: 0.8, ...fit(BOX.djoego) },
+    { at: K.s4 - 0.2, dur: 0.7, ...fit(BOX.perang) },
+    { at: K.s5 - 0.2, dur: 0.7, ...fit(BOX.catatan) },
+    { at: K.s6 - 0.2, dur: 0.8, ...fit(BOX.iman) },
+    { at: K.s7 - 0.2, dur: 0.7, ...fit(BOX.silsilah) },
+    { at: K.s8 - 0.2, dur: 0.8, ...fit(BOX.keraton) },
+    { at: K.s9 - 0.2, dur: 0.7, ...fit(BOX.suro) },
+    { at: K.s10 - 0.2, dur: 0.8, ...fit(BOX.clipping) },
+    { at: K.s11 - 0.2, dur: 1.1, x: 2100, y: -80, z: 0.2 },
     { at: K.loop, dur: 1.2, ...home },
   ]);
   setHeadlines([
@@ -279,41 +286,63 @@ function cues(D) {
   ];
 }
 
+// the box each line's camera frames (world units), see fit() in setup
+const BOX = {
+  kawi: [-430, -925, 350, -150], map: [-430, -470, 430, 470], djoego: [820, -670, 1760, -40],
+  ribbon: [790, -60, 1530, 180], perang: [820, -670, 1760, 170], catatan: [830, 220, 1540, 600], iman: [1970, -670, 2890, -80],
+  silsilah: [1940, -10, 2660, 670], keraton: [3010, -730, 3640, -60], suro: [2930, 380, 3760, 900],
+  clipping: [3970, -345, 4630, 345],
+};
+// each piece shows during its own lines and again in the closing view of the whole board
+function seen(t, a, b) {
+  const own = P(t, a - 0.45, 0.4) * (1 - P(t, b - 0.05, 0.45));
+  return t >= K.s11 - 0.4 ? Math.max(own, P(t, K.s11 - 0.4, 0.5)) : own;
+}
+
 function drawWorld(t, cam) {
-  const far = cam.z < 0.6, near = (x, y, r = 900) => far || (Math.abs(cam.x - x) < r / cam.z + 300 && Math.abs(cam.y - y) < 1500 / cam.z);
   let s = DEFS;
-  if (near(0, 0)) {
+  const back = 1 - P(t, K.loop + 0.2, 0.6), early = t < K.s3 + 0.4 || t > K.s11 - 0.5;
+  if (early) {
     s += kawiMap(t);
-    s += photoPrint('kawi', -40, -620, 720, 560, -3, t, 0);
-    const q = pop(t, K.pesugihan - 0.1, 0.45), back = 1 - P(t, K.loop + 0.2, 0.6);
-    if (q.o) s += G(T(300, -190, q.s), q.o * back, indexCard(0, 0, 360, 170, 6, [['"pesugihan?"', 34, C.redInk], ['kata orang', 26, C.sepia]]));
+    // the photo makes room for the map on line 2 and comes back for the closing view and the loop
+    const ph = 1 - P(t, K.s2 - 0.25, 0.4) * (1 - P(t, K.s11 - 0.4, 0.5));
+    if (ph > 0) s += G('', ph, photoPrint('kawi', -40, -640, 720, 520, -3, t, 0));
+    const q = pop(t, K.pesugihan - 0.1, 0.45), o = q.o * back * (1 - P(t, K.s2 - 0.1, 0.4));
+    if (o > 0) s += G(T(210, -300, q.s * 1.15), o, indexCard(0, 0, 360, 170, 6, [['"pesugihan?"', 34, C.redInk], ['kata orang', 30, C.sepia]]));
     const p = pop(t, K.dimakam + 0.3, 0.4);
-    if (p.o) s += G(T(160, 280, p.s), p.o * back, `<rect x="-190" y="-26" width="380" height="52" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Pesarean Gunung Kawi', 0, 2, 26, C.ink2, 'middle'));
+    if (p.o) s += G(T(150, 300, p.s), p.o * back, `<rect x="-250" y="-34" width="500" height="68" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Pesarean Gunung Kawi', 0, 2, 36, C.ink2, 'middle'));
   }
-  if (near(1150, -100)) {
-    s += photoFrame(1000, -440, 330, 420, -3, 1, 'Eyang Djoego');
-    s += G(T(1340, -240, pop(t, K.zakaria - 0.1, 0.4).s), pop(t, K.zakaria - 0.1, 0.4).o,
-      indexCard(0, 0, 400, 230, 4, [['KIAI ZAKARIA II', 30], ['"Eyang Djoego"', 28, C.redInk], ['wafat 1871', 26]]));
-    s += ribbon(t);
-    s += sheet(1100, 400, 520, 330, -2, typed('CATATAN', -220, -120, 26, C.sepia) + serif('wafat', -200, -40, 44, C.ink2, 700, 'start', 'font-style="italic"') +
-      serif('1871', -200, 50, 110, C.ink2, 900, 'start') + typed('lereng Gunung Kawi', -200, 125, 24, C.sepia), { seed: 5 });
-    s += candle(1440, 330, 1.1, { t });
+  let o = seen(t, K.s3, K.s5);
+  if (o > 0) {
+    const c = pop(t, K.zakaria - 0.1, 0.4);
+    s += G('', o, photoFrame(1010, -400, 330, 420, -3, 1, 'Eyang Djoego') +
+      G(T(1430, -240, c.s * 1.55), c.o, indexCard(0, 0, 400, 230, 4, [['KIAI ZAKARIA II', 30], ['"Eyang Djoego"', 28, C.redInk], ['wafat 1871', 26]])));
   }
-  if (near(2300, -100)) {
-    s += photoFrame(2150, -440, 330, 420, 3, 2, 'R.M. Iman Soedjono');
-    s += G(T(2470, -230, pop(t, K.murid - 0.1, 0.4).s), pop(t, K.murid - 0.1, 0.4).o,
-      indexCard(0, 0, 400, 190, -4, [['R.M. IMAN SOEDJONO', 28], ['murid & anak angkat', 26, C.redInk]]));
-    s += silsilah(t);
+  o = seen(t, K.s4, K.s5);
+  if (o > 0) s += G('', o, ribbon(t));
+  o = seen(t, K.s5, K.s6);
+  if (o > 0) s += G('', o, sheet(1100, 410, 560, 360, -2, typed('CATATAN', -240, -130, 30, C.sepia) + serif('wafat', -220, -50, 50, C.ink2, 700, 'start', 'font-style="italic"') +
+    serif('1871', -220, 45, 120, C.ink2, 900, 'start') + typed('lereng Gunung Kawi', -220, 130, 34, C.sepia), { seed: 5 }) + candle(1450, 360, 1.1, { t }));
+  o = seen(t, K.s6, K.s7);
+  if (o > 0) {
+    const c = pop(t, K.murid - 0.1, 0.4);
+    s += G('', o, photoFrame(2160, -400, 330, 420, 3, 2, 'R.M. Iman Soedjono') +
+      G(T(2560, -240, c.s * 1.55), c.o, indexCard(0, 0, 400, 190, -4, [['R.M. IMAN SOEDJONO', 28], ['murid & anak angkat', 26, C.redInk]])));
   }
-  if (near(3400, 100)) {
-    s += tampah(3150, 30, t) + incense(3480, 10, t);
-    s += photoPrint('keraton', 3320, -480, 560, 420, 2, t, K.s8 - 0.4, { z1: 1.15 });
+  o = seen(t, K.s7, K.s8);
+  if (o > 0) s += G('', o, silsilah(t));
+  o = seen(t, K.s8, K.s9);
+  if (o > 0) {
     const a = pop(t, K.jawa - 0.1, 0.4), b = pop(t, K.tionghoa - 0.1, 0.4);
-    if (a.o) s += G(T(3150, 260, a.s), a.o, `<rect x="-90" y="-24" width="180" height="48" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Jawa', 0, 2, 28, C.ink2, 'middle'));
-    if (b.o) s += G(T(3480, 260, b.s), b.o, `<rect x="-110" y="-24" width="220" height="48" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Tionghoa', 0, 2, 28, C.ink2, 'middle'));
-    s += suroPage(3150, 640) + procession(t, 3330, 3720, 820);
+    let g = photoPrint('keraton', 3320, -520, 560, 400, 2, t, K.s8 - 0.4, { z1: 1.15 });
+    if (a.o) g += G(T(3150, -120, a.s), a.o, `<rect x="-100" y="-30" width="200" height="60" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Jawa', 0, 2, 36, C.ink2, 'middle'));
+    if (b.o) g += G(T(3420, -120, b.s), b.o, `<rect x="-130" y="-30" width="260" height="60" fill="${C.card}" stroke="${C.sepia}" stroke-width="2"/>` + typed('Tionghoa', 0, 2, 36, C.ink2, 'middle'));
+    s += G('', o, g);
   }
-  if (near(4300, 0)) s += clipping(t);
+  o = seen(t, K.s9, K.s10);
+  if (o > 0) s += G('', o, suroPage(3150, 640) + procession(t, 3380, 3730, 880));
+  o = seen(t, K.s10, K.s11 + 1);
+  if (o > 0) s += G('', o, clipping(t));
   return s + thread(t);
 }
 
@@ -323,8 +352,8 @@ function drawOverlay(t) {
   const k = Math.floor(t * 12), fl = 0.03 * rnd(k * 7 + 1);
   s += `<rect width="1080" height="1920" fill="#2A1A0A" opacity="${f(fl)}"/>`;
   for (let i = 0; i < 2; i++) if (rnd(k * 13 + i) > 0.55) s += `<path d="M${f(80 + 920 * rnd(k * 17 + i))},0 l${f((rnd(k * 19 + i) - 0.5) * 30)},1920" stroke="#fff" stroke-width="1.5" opacity="0.18"/>`;
-  if (t > K.y1871 && t < K.s6 + 0.1) s += G('', 1 - P(t, K.s6 - 0.25, 0.25), stamp('TERCATAT', t, K.y1871 + 0.2, 560, 1150, C.accent, -6, 90));
-  if (t > K.y1964 && t < K.s8 + 0.1) s += G('', 1 - P(t, K.s8 - 0.25, 0.25), stamp('ARSIP', t, K.y1964 + 0.1, 330, 1200, C.accent, -8, 90));
+  if (t > K.y1871 && t < K.s6 + 0.1) s += G('', 1 - P(t, K.s6 - 0.25, 0.25), stamp('TERCATAT', t, K.y1871 + 0.2, 610, 1268, C.accent, -6, 80));
+  if (t > K.y1964 && t < K.s8 + 0.1) s += G('', 1 - P(t, K.s8 - 0.25, 0.25), stamp('ARSIP', t, K.y1964 + 0.1, 430, 1208, C.accent, -8, 70));
   s += cite('Sumber: Detik Jatim, 9 Agu 2025', t, K.pesugihan, K.s3 - 0.1);
   s += cite('Awalin, ARNAWA UGM (2024); Detik (2025)', t, K.zakaria, K.s4 - 0.1);
   s += cite('Sumber: Britannica; The Jakarta Post (2018)', t, K.dipo, K.s5 - 0.1);

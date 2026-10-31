@@ -1,11 +1,16 @@
 {
   "id": "sejarah",
-  "name": "",
-  "handle": "",
-  "tagline": "",
+  "name": "Jejak Arsip",
+  "handle": "@jejakarsip",
+  "tagline": "Sejarah Indonesia, ditelusuri dari arsipnya.",
   "sapaan": "Yuk, kita telusuri!",
   "mascot": "",
   "theme": "arsip",
-  "topics": ["sejarah Indonesia", "asal-usul nama dan tempat", "tokoh dan peristiwa", "budaya dan tradisi"],
-  "watermark": ""
+  "topics": [
+    "sejarah Indonesia",
+    "asal-usul nama dan tempat",
+    "tokoh dan peristiwa",
+    "budaya dan tradisi"
+  ],
+  "watermark": "@jejakarsip"
 }

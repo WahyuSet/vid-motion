@@ -598,6 +598,11 @@ def main():
 
         if "thumb" in args[1:]:
             page.evaluate("renderThumbnail()")
+            # photos (<image>) load asynchronously: wait until each has decoded, then for a paint
+            page.evaluate("""() => Promise.all([...document.querySelectorAll('image')].map(el => {
+              const im = new Image(); im.src = el.href.baseVal; return im.decode().catch(() => null);
+            }))""")
+            page.wait_for_timeout(300)
             png = shot_page(page)
             thumb = ROOT / "output" / f"{topic}-thumbnail.jpg"
             # JPEG keeps it under YouTube's 2 MB thumbnail limit; the PNG is kept for editing

@@ -21,5 +21,7 @@ Foto:
 
 Tokoh ditampilkan sebagai siluet; segel pada surat silsilah adalah ilustrasi, bukan lambang asli.
 
+Jejak Arsip: sejarah Indonesia, ditelusuri dari arsipnya.
+
 ## Hashtag
-#shorts #sejarah #sejarahindonesia #gunungkawi #malang
+#shorts #sejarah #sejarahindonesia #gunungkawi #malang #jejakarsip
