@@ -57,6 +57,10 @@ leave a flat, sterile script. Look for clusters of the tells below, not single w
   "jari tokek punya dua juta bulu" beats "fakta luar biasa tentang tokek".
 - **No signposting or channel-talk at the start.** Not "Di video kali ini…", "Yuk kita bahas…", "Simak sampai
   habis!", "Jujur aja…", "Gini lho…". The first words are the hook itself.
+  **One exception, the channel's own greeting:** when `channels/<channel>/channel.json` has a `"sapaan"`, it is
+  the channel's identity. Say it word for word at the start of line 2, right after the hook (never before it),
+  once per video: line 1 "Kenapa Gunung Kawi dikaitkan dengan pesugihan?", line 2 "Yuk, kita telusuri! Makam di
+  puncaknya…". Channels without a `"sapaan"` keep no greeting at all.
 - **No filler or stacked hedges.** Cut "perlu diketahui bahwa", "pada dasarnya", "dalam hal ini", "adapun",
   "yang mana". One qualifier per claim ("sekitar", "bisa"), never "mungkin bisa jadi".
 - **Give every sentence an actor.** "Otak mengunci otot", not "otot dikunci"; "gula menyedot air dari kuman",

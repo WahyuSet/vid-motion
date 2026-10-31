@@ -19,7 +19,8 @@ under the rules in `channels/sejarah/RULES.md`; see `topics/gunung-kawi-v2` (`ph
 | `stickman` — name not chosen yet | Stickman (`stickman`, doodle) | `notebook`: ruled page with a red margin, handwritten titles and captions, highlighter, circled-word stamps | health, the human body, education |
 | `sejarah` — name not chosen yet | **none**: realistic props carry the picture (gradients, soft blurred shadows, highlights) | `arsip`: aged archive paper with stains and folds, sepia grade, Playfair Display titles on paper strips, Courier Prime typewriter captions, oxblood seal stamps | Indonesian history: places, names, people, traditions |
 
-Each `channels/<id>/` holds `channel.json` (name, handle, tagline, mascot, theme, topics, watermark) and
+Each `channels/<id>/` holds `channel.json` (name, handle, tagline, mascot, theme, topics, watermark, and an
+optional `sapaan`: the channel's spoken greeting, said once right after the hook; see `skills/tulis-naskah`) and
 **`RULES.md`: that channel's scope and content rules, which are stricter than this file and win over it**
 (politics must be non-partisan, finance is education-only with an OJK disclaimer, health is general information
 with a doctor disclaimer). Use only that channel's mascot and draw props in its art style. The theme is applied
