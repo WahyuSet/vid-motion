@@ -39,7 +39,7 @@ Everything must be **100% deterministic from `t` only** (use `D3.seededRand(seed
   - `cite()`: defaults safely to `y = 1520` in `diorama` (pass `y = 1690` when stacked below a bottom card).
 
 ### Pass 4 — Cues & Automated QA
-- Add `cues(D)`: `whoosh` (camera whips/sweeps), `thud`/`click` (physical impacts), `pop`/`tick` (HUD reveals), `sparkle`/`ding` (payoff/CTA).
+- Add `cues(D)` using recorded SFX from `engine/sfx/`: `whoosh` (camera whips/sweeps), `thud` (physical impacts), `pop` (HUD reveals), `ding` (payoff/CTA — or any recorded `<kind>.mp3/.m4a/.wav` added to `engine/sfx/`).
 - Run:
   ```bash
   python build_video.py <id> check

@@ -304,14 +304,14 @@ function cues(D) {
     [0.15, 'pop'],
     [K.turun - 0.2, 'whoosh'],
     [K.batu, 'pop'],
-    [K.mengalir, 'sparkle'],
+    [K.mengalir, 'ding'],
     [K.tangki - 0.4, 'whoosh'],
     [K.tangki + 0.18, 'thud'],
     [K.kecil, 'pop'],
     [K.seimbang - 0.35, 'whoosh'],
     [K.seimbang, 'pop'],
     [K.sensor, 'ding'],
-    [K.apa - 0.1, 'sparkle'],
+    [K.apa - 0.1, 'ding'],
   ];
 }
 

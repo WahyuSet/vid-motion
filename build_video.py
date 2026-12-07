@@ -161,13 +161,15 @@ def caption_chunks(sc, max_words=CAPTION_WORDS, max_line=CAPTION_LINE):
 
 # ---------- sound effects ----------
 
-SFX_DIR = ROOT / "engine" / "sfx"  # engine/sfx/<kind>.mp3|m4a|wav replaces the synthesized sound of that name
+SFX_DIR = ROOT / "engine" / "sfx"  # recorded SFX only: engine/sfx/<kind>.mp3|m4a|wav
+SFX_RMS = {"whoosh": 0.04980, "pop": 0.03978, "thud": 0.10513, "ding": 0.04715}
+DEFAULT_SFX_RMS = 0.05
 _sfx_files = {}
 
 
 def sfx_file(kind):
     """A recorded sound from engine/sfx: leading/trailing silence cut (so it starts on its cue), loudness
-    (energy of the first 0.3 s) matched to the synthesized sound it replaces, peak kept under 0.9.
+    (energy of the first 0.3 s) matched to SFX_RMS target, peak kept under 0.9.
     None when there is no file for this kind."""
     if kind in _sfx_files:
         return _sfx_files[kind]
@@ -178,63 +180,18 @@ def sfx_file(kind):
                              capture_output=True, check=True).stdout
         a = np.frombuffer(raw, np.float32)
         loud = np.flatnonzero(np.abs(a) > 0.02 * np.abs(a).max())
-        a = a[max(0, loud[0] - int(0.01 * SR)): loud[-1] + int(0.03 * SR)].copy()
+        if len(loud):
+            a = a[max(0, loud[0] - int(0.01 * SR)): loud[-1] + int(0.03 * SR)].copy()
         level = lambda x: float(np.sqrt((x[: int(0.3 * SR)] ** 2).mean()))
-        a *= level(synth_sfx(kind)) / max(1e-6, level(a))
+        target = SFX_RMS.get(kind, DEFAULT_SFX_RMS)
+        a *= target / max(1e-6, level(a))
         a *= min(1.0, 0.9 / max(1e-6, float(np.abs(a).max())))
     _sfx_files[kind] = a
     return a
 
 
 def sfx(kind):
-    a = sfx_file(kind)
-    return a if a is not None else synth_sfx(kind)
-
-
-def synth_sfx(kind):
-    rng = np.random.default_rng(sum(map(ord, kind)))
-
-    def env(n, k):
-        return np.exp(-np.arange(n) / SR * k)
-
-    if kind == "pop":
-        n = int(0.09 * SR); t = np.arange(n) / SR
-        return 0.16 * np.sin(2 * np.pi * np.cumsum(600 + 700 * t / 0.09) / SR) * env(n, 45)
-    if kind == "tick":
-        n = int(0.05 * SR); t = np.arange(n) / SR
-        return 0.09 * np.sin(2 * np.pi * 1700 * t) * env(n, 90)
-    if kind == "thud":
-        n = int(0.3 * SR); t = np.arange(n) / SR
-        body = np.sin(2 * np.pi * np.cumsum(120 - 60 * t / 0.3) / SR) * env(n, 16)
-        return 0.45 * (body + rng.standard_normal(n) * env(n, 60) * 0.3)
-    if kind == "whoosh":
-        n = int(0.35 * SR); t = np.arange(n) / SR
-        smooth = np.convolve(rng.standard_normal(n), np.ones(40) / 40, mode="same")
-        return 0.5 * smooth * np.sin(np.pi * t / 0.35) ** 2
-    if kind == "ding":
-        n = int(0.7 * SR); t = np.arange(n) / SR
-        return 0.11 * (np.sin(2 * np.pi * 1320 * t) + 0.6 * np.sin(2 * np.pi * 1980 * t)) * env(n, 6)
-    if kind == "click":
-        n = int(0.03 * SR)
-        return 0.25 * np.diff(rng.standard_normal(n + 1)) * env(n, 200)
-    if kind == "sparkle":
-        out = np.zeros(int(0.35 * SR))
-        for j, fr in enumerate((2400, 3000, 3600)):
-            n = int(0.12 * SR); t = np.arange(n) / SR; s = int(j * 0.06 * SR)
-            out[s: s + n] += 0.05 * np.sin(2 * np.pi * fr * t) * env(n, 30)
-        return out
-    if kind == "zap":  # electric crackle: buzzing square wave chopped by random bursts
-        n = int(0.5 * SR); t = np.arange(n) / SR
-        buzz = np.sign(np.sin(2 * np.pi * 100 * t)) * 0.5 + rng.standard_normal(n)
-        gate = np.repeat(rng.random(n // 400 + 1) > 0.35, 400)[:n]
-        return 0.22 * buzz * gate * env(n, 5)
-    if kind == "chirp":  # two quick bird tweets
-        out = np.zeros(int(0.3 * SR))
-        for j in range(2):
-            n = int(0.07 * SR); t = np.arange(n) / SR; s = int(j * 0.13 * SR)
-            out[s: s + n] += 0.07 * np.sin(2 * np.pi * np.cumsum(2800 + 1600 * t / 0.07) / SR) * np.sin(np.pi * t / 0.07)
-        return out
-    raise ValueError(kind)
+    return sfx_file(kind)
 
 
 # ---------- build ----------
@@ -370,10 +327,17 @@ def mix_audio(total, clips, cues, music=None):
     for start, clip in clips:
         s = int(start * SR)
         voice[s: s + len(clip)] += clip
+    missing_sfx = set()
     for when, kind in cues:
-        fx = sfx(kind).astype(np.float32)
+        fx = sfx(kind)
+        if fx is None:
+            missing_sfx.add(kind)
+            continue
+        fx = fx.astype(np.float32)
         s = max(0, int(when * SR))
         mix[s: s + len(fx)] += fx[: len(mix) - s]
+    if missing_sfx:
+        print(f"  warning: skipped missing SFX in engine/sfx/: {', '.join(sorted(missing_sfx))}", flush=True)
     mix += voice
     if music is not None:
         # duck the music while the voice speaks: 10 ms loudness steps, smoothed over a quarter second

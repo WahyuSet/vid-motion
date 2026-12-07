@@ -231,11 +231,10 @@ See `topics/demo-diorama/scenes.js` (compact v3 blueprint) and `topics/rel-keret
 | `D3.renderThumb(t, {pos?, look?, fov?})` | 1-line Mode A 3D thumbnail renderer (positions camera, calls `draw3D`, renders & flushes GPU) |
 | `hudCard`, `hudBar`, `hudBars`, `hudChart`, `hudCounter`, `hudTag`, `hudCtaPill`, `brandBadge`, `thumbBg`, `thumbTopScrim`, `thumbArrow` | dark-navy (`#131A2E`) SVG HUD overlay & dual-mode thumbnail helpers in `engine/lib.js` (`cite()` defaults safely to `y = 1520` in `diorama`) |
 
-**Sound effects** (`cues`): `pop`, `tick`, `thud`, `whoosh`, `ding`, `click`, `sparkle`, `zap`, `chirp`.
-Use `whoosh` on camera moves, `pop` on things appearing, `thud` on stamps, `ding` on conclusions.
-A recorded file `engine/sfx/<kind>.mp3` (or `.m4a`, `.wav`) replaces the synthesized sound of that name in every video;
-its silence is trimmed and its loudness matched to the sound it replaces. Recorded now: `whoosh` (camera moves),
-`pop` (a mouse click: headlines, cards, labels appearing), `ding` (conclusions) and `thud` (a deep boom: stamps, big hits).
+**Sound effects** (`cues`): recorded files in `engine/sfx/` only (`whoosh` camera moves, `pop` UI/labels/cards
+appearing, `thud` impacts/stamps/big hits, `ding` conclusions/payoff). Any new `<kind>.mp3` (or `.m4a`,
+`.wav`) placed in `engine/sfx/` works automatically with silence trimmed and loudness calibrated; synthesized
+SFX were removed, and cues missing a file in `engine/sfx/` are skipped.
 
 **Helpers** (`engine/lib.js`):
 

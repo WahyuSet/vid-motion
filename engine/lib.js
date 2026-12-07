@@ -122,7 +122,7 @@ function followButton(t, tf, dimColor = '#FFFFFF', cy = 800) {
     `<path d="M0,0 L0,92 L24,70 L42,108 L60,99 L42,62 L74,62 Z" fill="#fff" ${stroke(6)}/>`);
   return s;
 }
-const followCues = tf => [[tf - 0.05, 'pop'], [tf + 0.6, 'click'], [tf + 0.68, 'ding']];
+const followCues = tf => [[tf - 0.05, 'pop'], [tf + 0.6, 'pop'], [tf + 0.68, 'ding']];
 
 // ---------- captions ----------
 function captions(t) {
@@ -1710,7 +1710,7 @@ const PAPER = {
 };
 
 function getCues() {
-  if (worldMode() || mode3D()) return (typeof cues === 'function' ? cues(D) : []).concat(D.outro ? [[D.outroAt, 'sparkle']] : []);
+  if (worldMode() || mode3D()) return (typeof cues === 'function' ? cues(D) : []).concat(D.outro ? [[D.outroAt, 'ding']] : []);
   const out = [];
   D.scenes.forEach((S, i) => {
     if (i > 0 && !S.cont) out.push([S.start, 'whoosh']);
