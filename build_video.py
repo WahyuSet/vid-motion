@@ -349,8 +349,8 @@ def music_bed(total, theme):
 
 
 def music_track(script, data, topic_dir, total):
-    """script.json "music": true (default for paper/diorama style), false, or a path to your own track (looped)."""
-    choice = script.get("music", data["style"] in ("paper", "diorama"))
+    """script.json "music": false (default), true (built-in bed), or a path to your own track (looped)."""
+    choice = script.get("music", False)
     if not choice:
         return None
     if choice is True:

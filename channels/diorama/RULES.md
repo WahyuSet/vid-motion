@@ -38,9 +38,11 @@ These rules are stricter than `AGENTS.md` and win over it.
   Mode B AI thumbnails as a brand anchor; inside the video keep appearances **rare and functional (1–2 cameos
   max, e.g., human-scale reference beside heavy machinery)** so viewers stay 100% focused on the 3D mechanical
   explanation. Do **not** force Stickman into the ending frame.
-- **Captions & Outro:** default `"mode": "active"` (bold white text with crisp outline + solid warm-yellow box
-  sliding behind the spoken word), centered at `y 1350–1380`. Keep `"outro": ""` (no end card; end on the
-  comment CTA + seamless loop) and `"fps": 30` (recommended for 3D WebGL render speed).
+- **Captions, Audio & Outro:** default `"mode": "active"` (bold white text with crisp outline + solid warm-yellow
+  box sliding behind the spoken word), centered at `y 1350–1380`. Keep `"outro": ""` (no end card; end on the
+  comment CTA + seamless loop), `"fps": 30` (recommended for 3D WebGL render speed), **`"music": false`** (no BGM
+  by default), and **`"voice": {"provider": "file"}`** (user generates external TTS from `output/<id>-narasi.txt`,
+  saves to `topics/<id>/voice/full.*`, then pipeline aligns word timings via Whisper — **never use Edge TTS**).
 - **No paper grain, no rubber stamps, no cloning competitor layouts.**
 
 ## Duration, narration, and thumbnails

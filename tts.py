@@ -238,7 +238,10 @@ def recording(topic_dir, i):
         p = folder / f"scene{i + 1}{ext}"
         if p.exists():
             return p
-    raise SystemExit(f"file provider: missing recording {folder / f'scene{i + 1}.wav'} (or {', '.join(AUDIO_EXTS)})")
+    raise SystemExit(
+        f"file provider: missing audio — save 1-take narration as {folder / 'full.mp3'} "
+        f"(or per-line {folder / f'scene{i + 1}.wav'}; supported: {', '.join(AUDIO_EXTS)})"
+    )
 
 
 # ---------- alignment ----------

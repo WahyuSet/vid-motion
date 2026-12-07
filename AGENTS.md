@@ -78,12 +78,17 @@ Per topic, the files are: `topics/<id>/sources.md` (claim → source), `script.j
    (journals, government/health agencies, encyclopedias, established institutions). Write the sources down;
    they go on screen (`cite`) and in the video description. Drop any claim you cannot verify.
    No medical, financial or legal advice beyond general, well-established information.
-2. **Write `topics/<topic>/script.json`** (schema below). Aim for 9–11 lines, ~90 words total, 45–55 s (or 45–150 s
-   in 3–5 phases for `diorama`; see `channels/diorama/RULES.md`).
-3. **Run `preview` once** with an empty-ish `scenes.js` (see "Minimal topic stubs" below) to synthesize the voice
-   and get word timings in `build/<topic>/tts/scene*.json`. Every visual beat is anchored to a spoken word.
+2. **Write `topics/<topic>/script.json`** (schema below) with `"voice": {"provider": "file"}` and `"music": false`
+   (no BGM, no Edge TTS). Aim for 9–11 lines, ~90–105 words total, 45–55 s (or 45–150 s in 3–5 phases for
+   `diorama`; see `channels/diorama/RULES.md`). Estimate duration from word count (~2.3 words/s) and confirm
+   the worksheet (`sources.md`, `script.json`, `plan.md`) with the human (`naskah-ok`).
+3. **Export full narration & align external TTS via Whisper.** Once `naskah-ok`, run `python build_video.py <topic> narasi`,
+   hand over the clean full narration (`output/<topic>-narasi.txt` + paste in chat), and **wait for the human**
+   to generate audio externally and place it at `topics/<topic>/voice/full.mp3` (or `.wav`/`.m4a`). Then run
+   `preview` once with a minimal stub ("Minimal topic stubs" below) so `faster-whisper` cuts and aligns every
+   word into `build/<topic>/tts/scene*.json`. Every visual beat is anchored to those spoken words.
 4. **Write `topics/<topic>/scenes.js`** (API below). Copy patterns from `topics/burung-listrik/scenes.js` (2D
-   paper) or `topics/rel-kereta-baja/scenes.js` (3D `diorama`).
+   paper) or `topics/demo-diorama/scenes.js` / `topics/rel-kereta-baja/scenes.js` (3D `diorama`).
 5. **Check stills & Visual Gate approval** at every important moment (`preview a,b,c`): headline handoffs,
    stamps, reveals, first frame, last frame. Look at the images, fix overlaps/empty frames/unreadable text,
    then **stop and ask the human to approve `build/<topic>/preview.png` before full render**.
@@ -132,9 +137,10 @@ need it, and re-check old topics with `preview` afterwards.
 ```json
 {
   "style": "paper",
-  "captions": {"words": 6, "line": 34},
+  "captions": {"words": 5},
   "tail": 1.6,
-  "voice": {"provider": "edge", "name": "id-ID-GadisNeural", "rate": "+12%"},
+  "music": false,
+  "voice": {"provider": "file"},
   "scenes": [
     {"vo": "Kabel listrik ini bertegangan *20.000 volt*."},
     {"vo": "Listrik hanya mengalir kalau ada *beda tegangan*.", "hold": 0.9}
@@ -148,7 +154,8 @@ need it, and re-check old topics with `preview` afterwards.
 - `hold`: extra seconds after a line so an animation can finish (cards, explosions, reveals).
 - `tail`: seconds after the last line (use ~1.6 for the loop back to the opening view). With the end card on,
   the tail is at least 2.4 s.
-- `voice`: see `tts.py`. Default is fine. `TTS_PROVIDER` / `TTS_VOICE` env vars override it.
+- `voice`: **always use `"voice": {"provider": "file"}` for all new content** (external human-generated TTS saved
+  as `topics/<id>/voice/full.mp3`/`.wav`/`.m4a` and aligned via Whisper — **never use Edge TTS**). See `tts.py`.
 - `channel`: `cicaktahu` (default), `tikus`, `stickman`, `sejarah`, or `diorama`; it sets the theme, mascot and watermark.
 - `captions`: `"words": 5` recommended. `"size": N` overrides theme caption size. `"y": N` overrides vertical position (default 1500; `active` mode defaults to 1380).
   `"mode": "pill"` puts every caption line on a dark pill with a yellow box sliding behind the spoken word.
@@ -160,9 +167,8 @@ need it, and re-check old topics with `preview` afterwards.
 - `style`: `"paper"` (2D SVG world), `"diorama"` (Three.js 3D world + SVG HUD overlay), or `"panel"` (legacy).
 - `progress`: `true` shows a progress bar at the top (off by default).
 - `fps`: 60 by default (smoother motion); set `"fps": 30` for `diorama` (recommended for 3D WebGL speed) or while iterating.
-- `music`: a quiet, original music bed made by the pipeline (pad, bass, plucked arpeggio; mood per theme) runs
-  under every paper-style video and ducks while the voice speaks, so there is no dead silence. `false` switches it
-  off; a path (relative to the topic folder) uses your own track instead, looped (you are responsible for its rights).
+- `music`: **`false` by default** (no BGM added by the pipeline). Set `"music": true` to enable the built-in
+  procedural music bed, or pass a file path (relative to the topic folder) to loop and duck your own track.
 - `outro`: end card shown from 0.25 s after the last word, fading out 0.25 s before the end so the loop stays
   seamless: "Thank you for watching!" plus the channel handle, in the theme's title style. Default text comes
   from the engine or `channel.json` → `"outro"`; `"outro": ""` switches it off. Keep the last line's visuals

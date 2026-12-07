@@ -22,8 +22,9 @@ Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.m
 
 ## 2. Write the script (`topics/<id>/script.json`)
 
-Follow the schema in `AGENTS.md`: `"style": "paper"` and `"channel": "<channel>"`.
-- **Standard Short (40–60 s):** 9–11 entries, ~80–100 words total (`cicaktahu`, `tikus`, `stickman`, `sejarah`).
+Follow the schema in `AGENTS.md`: `"style": "paper"`, `"channel": "<channel>"`, `"music": false` (no BGM),
+and **`"voice": {"provider": "file"}`** (external TTS aligned via Whisper — **never use Edge TTS**).
+- **Standard Short (40–60 s):** 9–11 entries, ~85–105 words total (`cicaktahu`, `tikus`, `stickman`, `sejarah`).
 
 Story formula:
 1. **Hook (line 1, < 2 s):** the question or surprising claim of the whole video, said first, and visible from
@@ -102,23 +103,31 @@ the chapter icon, mascot role (at least hook, verdict, ending for mascot channel
 Then a short `## Dunia` section: what the single continuous world contains and where things sit, so the camera
 can travel between them. Prefer one memorable visual analogy (like the water tanks in burung-listrik).
 
-## 4. Check the length
+## 4. Estimate the length (Do NOT Run Edge TTS)
 
-Create a minimal `topics/<id>/scenes.js` (see the 2D stub under "Minimal topic stubs" in `AGENTS.md`) and run
-`python build_video.py <id> preview`. This synthesizes the voice. Read `build/<id>/tts/scene*.json`:
-- Total length **40–60 s**. Cut or add words to fit.
-- Every number and unusual word was read correctly (compare the `w` entries with your text).
+**Never synthesize voice with Edge TTS.** All narration is generated externally by the human and aligned with
+Whisper afterwards:
+- Estimate spoken length from word count (~2.2–2.4 words/sec + gaps/holds): aim for **~85–105 words** (40–55 s).
+- Check that every number and unusual word is written the way it should be spoken aloud.
 
-## 5. Self-check, then stop
+## 5. Self-check, worksheet approval & full narration handover
 
 - [ ] every factual sentence maps to a bullet in `sources.md`
 - [ ] hook is the video's question/claim, under 2 s; verdict present for mitos-fakta
-- [ ] one sentence per line where possible; 45–55 s is the sweet spot (the end card adds ~2.4 s when `outro` is on)
+- [ ] one sentence per line where possible; `"music": false` and `"voice": {"provider": "file"}` are set in `script.json`
 - [ ] no invented specifics; every source named (no "kata para ahli"); no hype words, filler, signposting or
       generic send-off; no em dashes, ALL-CAPS emphasis, emojis or quotes in `vo`
 - [ ] hook shape, closing shape and verdict words differ from the channel's last three videos
-- [ ] total length 40–60 s; 1–2 keywords per line
+- [ ] estimated length 40–60 s (~85–105 words); 1–2 keywords per line
 - [ ] local reference somewhere; ending loops back to the opening picture
 
-Set the idea's status to `naskah` in `ideas.md`, then ask with `request_user_input`: show the script lines,
-the duration, and the source list, and ask for approval or changes. Only the human sets `naskah-ok`.
+1. Set the idea's status to `naskah` in `ideas.md`, present the **worksheet** (`script.json` lines, word-count
+   duration estimate, `plan.md`, and `sources.md`) and **stop for approval**. Only the human sets `naskah-ok`.
+2. **Once the human confirms the worksheet (`naskah-ok`),** run:
+   ```bash
+   python build_video.py <id> narasi
+   ```
+   Hand over the full clean narration (`output/<id>-narasi.txt` **and** paste the full clean text block directly
+   in chat for copy-paste into the external TTS tool), and **stop waiting for the human's audio file**
+   (`topics/<id>/voice/full.mp3`, `.wav`, or `.m4a`). Do not run `preview` or build `scenes.js` until the audio
+   file is provided.

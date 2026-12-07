@@ -20,6 +20,7 @@ Always read `channels/diorama/RULES.md` alongside the single phase guide below t
 
 **Mandatory human gates:**
 - Only the human sets `disetujui`, `naskah-ok`, `siap-upload`, and `ditolak` in `ideas.md`.
+- **External TTS + Whisper (NEVER Edge TTS):** after the human confirms the worksheet (`naskah-ok`), run `python build_video.py <id> narasi`, hand over the full clean narration text, and **stop waiting for the human's audio file** (`topics/<id>/voice/full.mp3` / `.wav` / `.m4a`) before running Whisper alignment or coding `scenes.js`.
 - Inside `video-3d.md`, **Visual Gate approval is mandatory before full MP4 render** (`build_video.py <id>`).
 
 ## 2. Canonical `script.json` & Minimal 3D Stub
@@ -32,6 +33,8 @@ Always read `channels/diorama/RULES.md` alongside the single phase guide below t
   "fps": 30,
   "gap": 0.16,
   "pause": 0.22,
+  "music": false,
+  "voice": { "provider": "file" },
   "captions": { "words": 5, "mode": "active", "y": 1360 },
   "tail": 1.6,
   "outro": "",
@@ -41,7 +44,7 @@ Always read `channels/diorama/RULES.md` alongside the single phase guide below t
 }
 ```
 
-**Minimal 3D stub** (use during `naskah.md` to synthesize TTS & check word timings so `mode3D()` activates `diorama` theme):
+**Minimal 3D stub** (use in `video-3d.md` ONLY after `topics/<id>/voice/full.*` is provided, to run Whisper alignment & inspect word timings in `build/<id>/tts/scene*.json`):
 ```js
 function setup(D) {
   setHeadlines([]);

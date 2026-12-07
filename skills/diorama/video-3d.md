@@ -3,10 +3,12 @@
 Input: an idea `id` in `ideas.md` with channel `diorama`, status `naskah-ok`, and `topics/<id>/script.json`, `sources.md`, `plan.md`. Never alter `script.json` wording here (only `hold` / `tail`).
 Output: `topics/<id>/scenes.js`, `output/<id>.mp4`, `topics/<id>/meta.md`, status `video`.
 
-## 1. Prepare
+## 1. Prepare & Whisper Audio Alignment (No Edge TTS)
 
 - Read `channels/diorama/RULES.md`, `skills/diorama/SKILL.md` (3D Kit cheat sheet), `topics/<id>/plan.md`, and reference `topics/demo-diorama/scenes.js` (compact v3 blueprint; check `topics/rel-kereta-baja/scenes.js` for complex multi-zone rigs).
-- If `build/<id>/tts/` is missing, run `python build_video.py <id> preview` once and inspect word timings.
+- **Check for the human's external TTS recording first (`topics/<id>/voice/full.*` or `voice/scene1.*`):**
+  - If **missing**, do **NOT** fall back to Edge TTS! Ensure `script.json` has `"voice": {"provider": "file"}` and `"music": false`, run `python build_video.py <id> narasi`, paste the full clean narration text from `output/<id>-narasi.txt`, and **stop to wait for the human** to provide the audio file at `topics/<id>/voice/full.mp3` (or `.wav`/`.m4a`).
+  - Once `topics/<id>/voice/full.*` is present (and `build/<id>/tts/` is missing or outdated), create the **Minimal 3D stub** if `scenes.js` does not exist yet and run `python build_video.py <id> preview`. This runs **Whisper (`faster-whisper`)** once to split & align every word into `build/<id>/tts/scene*.json`. Inspect those timings (total duration and every anchor word/number) before building `scenes.js`.
 
 ## 2. Build `scenes.js` in 4 Passes (Preview After Each Pass)
 

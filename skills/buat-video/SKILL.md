@@ -12,7 +12,7 @@ If the status is not `naskah-ok`, stop. Never change `script.json` wording here 
 if the script itself needs changes, go back to the human.
 Output: `topics/<id>/scenes.js`, `output/<id>.mp4`, `topics/<id>/meta.md`, status `video`.
 
-## 1. Prepare
+## 1. Prepare & Whisper Audio Alignment (No Edge TTS)
 
 - Read `AGENTS.md` (API, layout rules), the channel's `RULES.md`, and a reference implementation in the
   channel's style: `topics/burung-listrik/scenes.js` (cicaktahu), `topics/demo-tikus/scenes.js` (tikus),
@@ -20,7 +20,14 @@ Output: `topics/<id>/scenes.js`, `output/<id>.mp4`, `topics/<id>/meta.md`, statu
   channel's mascot (none for `sejarah`); draw props in the channel's art style.
   Reuse its patterns: the `K` table of word times, `setCamera`, `setHeadlines`, `setChapters`, `cues`,
   `drawWorld` built from small drawing functions, `drawOverlay` for cards/stamps/flashes, and the channel mascot.
-- Run `python build_video.py <id> preview` once if `build/<id>/tts/` is missing, then read the word timings.
+- **Check for the human's external TTS recording first (`topics/<id>/voice/full.*` or `voice/scene1.*`):**
+  - If **missing**, do **NOT** fall back to Edge TTS! Ensure `script.json` has `"voice": {"provider": "file"}`
+    and `"music": false`, run `python build_video.py <id> narasi`, paste the full clean narration text from
+    `output/<id>-narasi.txt`, and **stop waiting for the human** to provide `topics/<id>/voice/full.mp3`
+    (or `.wav`/`.m4a`).
+  - Once `topics/<id>/voice/full.*` is present (and `build/<id>/tts/` is missing or outdated), create the 2D
+    minimal stub if `scenes.js` does not exist yet and run `python build_video.py <id> preview` so **Whisper**
+    splits & aligns word timings into `build/<id>/tts/scene*.json`. Inspect those timings before coding `scenes.js`.
 
 ## 2. Build in passes, previewing after each
 

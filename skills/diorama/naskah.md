@@ -12,7 +12,7 @@ Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.m
 ## 2. Write the Oral Script (`topics/<id>/script.json`)
 
 Use the canonical schema in `skills/diorama/SKILL.md`:
-`"channel": "diorama"`, `"style": "diorama"`, `"format": "deep"`, `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"captions": {"words": 5, "mode": "active", "y": 1360}`, `"tail": 1.6`, `"outro": ""`.
+`"channel": "diorama"`, `"style": "diorama"`, `"format": "deep"`, `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"music": false`, `"voice": {"provider": "file"}`, `"captions": {"words": 5, "mode": "active", "y": 1360}`, `"tail": 1.6`, `"outro": ""`.
 
 ### Duration Tiers (45–150 s total, 3–5 phases)
 - **Short:** `45–60 s` (3 bab, ~8–11 lines, ~100–130 words)
@@ -41,19 +41,26 @@ Write two sections (do **not** duplicate a 2D beat table):
    ```
    Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, memipih, menyebar, mengalir*) must map to a visible 3D actuator triggered in the **first 40%** of its sentence AND paired with continuous secondary mechanical feedback (`sparks`, `dustPuffs`, `heatVapor`, `rubbleBurst`, `flowArrows`, vibration, suspension bounce).
 
-## 4. Verify TTS & Duration
+## 4. Estimate Duration (Do NOT Run Edge TTS)
 
-1. Create `topics/<id>/scenes.js` using the **Minimal 3D stub** from `skills/diorama/SKILL.md`.
-2. Run `python build_video.py <id> preview` to synthesize voice and inspect `build/<id>/tts/scene*.json`:
-   - Confirm total duration fits your chosen tier (`45–150 s`).
-   - Confirm every number and technical word is pronounced clearly.
+**Never synthesize voice with Edge TTS.** All narration is voiced externally by the human and aligned via Whisper later:
+- Estimate spoken duration directly from total word count (~2.2–2.4 words/sec in casual Indonesian + `gap`/`hold`):
+  - Short (`45–60 s`): ~100–135 words
+  - Single-Mechanism Explainer (`75–95 s`): ~160–215 words
+  - Layered Deep Mystery (`100–150 s`): ~220–320 words
+- Check that every number and technical word is written the way it should be spoken aloud.
 
-## 5. Self-Check & Stop for Approval
+## 5. Self-Check, Worksheet Approval & Full Narration Handover
 
 - [ ] Every factual claim and number maps to a bullet in `sources.md`
-- [ ] Line 1 hooks in < 2 s; 1 flowing causal oral story; `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"outro": ""`
+- [ ] Line 1 hooks in < 2 s; 1 flowing causal oral story; `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"music": false`, `"voice": {"provider": "file"}`, `"outro": ""`
 - [ ] Passed prose filter: zero calques, zero `—`/`–`/ALL-CAPS/emojis/quotes, 1–2 `*keywords*` per line, varied closing CTA phrasing
 - [ ] `plan.md` has `## Dunia` + complete `## Peta Aksi` with 40%-trigger verbs & 2-layer secondary motion
 - [ ] Local Indonesian reference included; ending loops back to frame 0
 
-Set status to `naskah` in `ideas.md`, present the script lines, duration, and sources to the human, and stop. Only the human sets `naskah-ok`.
+1. Set status to `naskah` in `ideas.md`, present the **worksheet** (`script.json` lines, word-count duration estimate, `plan.md` summary, and `sources.md`) to the human, and **stop for approval**. Only the human sets `naskah-ok`.
+2. **Once the human confirms the worksheet (`naskah-ok`),** run:
+   ```bash
+   python build_video.py <id> narasi
+   ```
+   Hand over the full clean narration (`output/<id>-narasi.txt` **and** paste the full clean text block directly in chat so the human can copy-paste it into their external TTS tool), and **stop to wait for the human's audio file** (`topics/<id>/voice/full.mp3`, `.wav`, or `.m4a`). Do **not** run `preview` or build `scenes.js` until the audio file is provided.
