@@ -1,0 +1,59 @@
+# diorama / naskah — Research, Oral Script & Peta Aksi
+
+Input: an idea `id` in `ideas.md` with channel `diorama` and status `disetujui`. If not `disetujui`, stop.
+Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.md`, status `naskah` in `ideas.md`.
+
+## 1. Research (`topics/<id>/sources.md`)
+
+- Read `channels/diorama/RULES.md` and the idea block in `ideas.md`.
+- Verify **every claim and number** with primary sources (peer-reviewed papers, agencies, official standards, universities) or two independent credible sources.
+- Write `topics/<id>/sources.md`: one bullet per claim (Indonesian summary, exact supporting figure/quote, URL). Drop any claim where sources conflict or lack solid backing.
+
+## 2. Write the Oral Script (`topics/<id>/script.json`)
+
+Use the canonical schema in `skills/diorama/SKILL.md`:
+`"channel": "diorama"`, `"style": "diorama"`, `"format": "deep"`, `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"captions": {"words": 5, "mode": "active", "y": 1360}`, `"tail": 1.6`, `"outro": ""`.
+
+### Duration Tiers (45–150 s total, 3–5 phases)
+- **Short:** `45–60 s` (3 bab, ~8–11 lines, ~100–130 words)
+- **Single-Mechanism Explainer (default for "kenapa / cara kerja"):** `75–95 s` (4 bab, 12–16 lines, ~160–200 words)
+- **Layered Deep Mystery (multi-world topics only):** `100–150 s` (4–5 bab, 18–24 lines, ~220–290 words)
+
+### Narrative Rules
+- **Write ONE flowing oral story first (Causal Chain, NOT fact-slides):** every phase must grow out of the previous phase's question or physical failure, linked with natural spoken connectors (`tapi`, `coba`, `nah`, `ternyata`, `makanya`) — never slide transitions (`Selanjutnya…`, `Keuntungan lainnya…`).
+- **Hook (< 2 s, line 1):** state the paradox/question immediately, matching the thumbnail title and visible in 3D from frame 0.
+- **VO for Ears, HUD for Eyes:** keep voice-over conversational with everyday physical analogies; put dense codes, standards, and formulas (`PM 60`, `EN 13674`, `R260`, `1.200 MPa`) on screen in HUD cards & `cite` pills instead of reading them all aloud.
+- **Mark 1–2 keywords per line** with `*stars*` (≤ 3 words per pair). Keep `hold` minimal (`0–0.25 s` only on big physical impacts).
+- **Closing CTA + Loop:** close with a callback to the opening image (seamless loop) + a warm comment-prompting CTA whose phrasing varies from the last 3 `diorama` videos (e.g., `"Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!"` — never `"Jangan lupa like dan subscribe"`).
+- **Prose Filter (Anti-Slop + Humanizer):** apply `antislop-copywriting` + `humanizer-indonesia` (register santai) when those skills are installed; always enforce these inline rules:
+  - Zero textbook calques: `sehingga` → `jadi`, `sedangkan` → `sementara`/`tapi`, `memiliki` → `punya`, `melampaui` → `jauh di atas`, `merupakan`/`yaitu` → cut, `bertumpu pada` → `numpu di`, `menyalurkan` → `ngalirin`/`nyebar`.
+  - Vary spoken sentence length (**4–12 words**); split heavy clauses; give sentences active actors.
+  - Zero hype words (`luar biasa`, `menakjubkan`, `wajib tahu`), zero signposting (`Di video kali ini…`, `Yuk kita bahas…`), zero vague experts (`kata para ahli`), zero invented specifics.
+  - Clean TTS text: **no** em dashes (`—`), **no** en dashes (`–`), **no** ALL-CAPS emphasis, **no** emojis, **no** quotation marks in `vo`.
+
+## 3. Beat Plan (`topics/<id>/plan.md`)
+
+Write two sections (do **not** duplicate a 2D beat table):
+1. **`## Dunia`**: list the 3D zones (coordinates & full 3-layer backgrounds — sky dome, terrain/walls, hero rigs, zero void) and where the rare Stickman 3D cameo (1–2× max) stands.
+2. **`## Peta Aksi` (Show What You Say — 2-Layer Continuous Motion):**
+   ```markdown
+   | Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak) | Kicker (eyebrow / title / tone) |
+   ```
+   Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, memipih, menyebar, mengalir*) must map to a visible 3D actuator triggered in the **first 40%** of its sentence AND paired with continuous secondary mechanical feedback (`sparks`, `dustPuffs`, `heatVapor`, `rubbleBurst`, `flowArrows`, vibration, suspension bounce).
+
+## 4. Verify TTS & Duration
+
+1. Create `topics/<id>/scenes.js` using the **Minimal 3D stub** from `skills/diorama/SKILL.md`.
+2. Run `python build_video.py <id> preview` to synthesize voice and inspect `build/<id>/tts/scene*.json`:
+   - Confirm total duration fits your chosen tier (`45–150 s`).
+   - Confirm every number and technical word is pronounced clearly.
+
+## 5. Self-Check & Stop for Approval
+
+- [ ] Every factual claim and number maps to a bullet in `sources.md`
+- [ ] Line 1 hooks in < 2 s; 1 flowing causal oral story; `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"outro": ""`
+- [ ] Passed prose filter: zero calques, zero `—`/`–`/ALL-CAPS/emojis/quotes, 1–2 `*keywords*` per line, varied closing CTA phrasing
+- [ ] `plan.md` has `## Dunia` + complete `## Peta Aksi` with 40%-trigger verbs & 2-layer secondary motion
+- [ ] Local Indonesian reference included; ending loops back to frame 0
+
+Set status to `naskah` in `ideas.md`, present the script lines, duration, and sources to the human, and stop. Only the human sets `naskah-ok`.

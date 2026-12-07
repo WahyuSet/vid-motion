@@ -1,9 +1,11 @@
 ---
 name: cari-ide
-description: Find and propose new video ideas for one of the Shorts channels (cicaktahu, tikus, stickman, sejarah, diorama), research them lightly, score them, and add them to ideas.md for human approval. Use when asked to find, suggest or brainstorm video topics.
+description: Find and propose new video ideas for the 2D Shorts channels (cicaktahu, tikus, stickman, sejarah), research them lightly, score them, and add them to ideas.md for human approval. Use when asked to find, suggest or brainstorm video topics. For channel `diorama` (3D Three.js), use `skills/diorama/SKILL.md`.
 ---
 
-# cari-ide — propose new video ideas
+# cari-ide — propose new 2D video ideas
+
+> **Channel `diorama` (3D Three.js):** pakai skill khusus 3D di `skills/diorama/SKILL.md` → `ide.md` (file ini khusus 2D SVG).
 
 Goal: add **5 strong, verifiable ideas** (or the number asked for) to `ideas.md` with status `usulan`,
 then stop for human approval. You do not write scripts or code in this task.
@@ -33,8 +35,7 @@ Use `web_search` / `web_fetch`. Good wells:
 Drop a candidate if any is true:
 - You cannot find **two independent credible sources** (or one authoritative primary source: a peer-reviewed paper,
   WHO / Kemenkes / CDC, a university, an encyclopedia entry with references) that agree.
-- For `diorama`: prioritize topics with a strong **spatial or physical mechanism** (underground cutaways, scale comparisons, architectural/engineering cross-sections, flow/pressure/balance systems) and a concrete number or peer-reviewed/institutional study that sustains **3–5 chapters (45–150 s; default 75–95 s for "kenapa / cara kerja")**.
-- It needs real people's faces, copyrighted brands/logos, or unlicensed photos (simple 3D silhouettes, architectural miniatures, cutaways, and diagrams are fine for `diorama`).
+- It needs real people's faces, copyrighted brands/logos, or unlicensed photos.
 - It is outside the channel's scope, breaks its `RULES.md`, touches religion or ethnicity (SARA) or tragedies
   of real people, or would need personal medical/financial/legal advice.
 - The honest answer is "it depends" with no clear, explainable core.

@@ -3,17 +3,20 @@
   "style": "diorama",
   "format": "deep",
   "fps": 30,
+  "gap": 0.16,
+  "pause": 0.22,
   "badge": "diorama\n3D",
-  "captions": {"words": 5, "mode": "active", "y": 1350},
-  "tail": 4.7,
+  "captions": {"words": 5, "mode": "active", "y": 1360},
+  "tail": 1.6,
   "outro": "",
   "scenes": [
-    {"vo": "Setiap hari ratusan ribu *liter* air disedot dari satu *sumur* tua ini.", "hold": 0.6},
-    {"vo": "Tapi anehnya, sumur ini tidak pernah *kering* meski dipakai terus-menerus.", "hold": 0.5},
-    {"vo": "Kalau kita turun ke bawah tanah, rahasianya ada di lapisan *batu lapuk* ini.", "hold": 0.6},
-    {"vo": "Air hujan meresap jauh melalui celah *batuan retak* dan terus mengisi ruang sumur.", "hold": 0.6},
-    {"vo": "Bayangkan volumenya setara *tangki* raksasa sepuluh kali sepuluh meter setiap hari.", "hold": 0.6},
-    {"vo": "Kuncinya bukan air tak terbatas, melainkan *keseimbangan* antara air masuk dan yang *disedot*.", "hold": 0.6},
-    {"vo": "Sensor modern memantau *batas* aman pompa supaya permukaan air tetap *stabil*.", "hold": 0.8}
+    {"vo": "Tiap hari ratusan ribu *liter* air disedot dari satu *sumur* tua ini, tapi anehnya nggak pernah *kering*."},
+    {"vo": "Kalau kita turun ke bawah tanah, lapisan *batu lapuk* di atas sini nampung air hujan kayak spons raksasa.", "hold": 0.15},
+    {"vo": "Air itu terus *mengalir* masuk lewat celah *batuan retak* dan ngisi ruang sumur dari segala arah.", "hold": 0.15},
+    {"vo": "Biar kebayang volumenya, coba bandingin sama *tangki* raksasa sepuluh kali sepuluh meter ini.", "hold": 0.2},
+    {"vo": "Satu orang di sampingnya kelihatan *kecil* banget dibanding air yang *naik* tiap hari.", "hold": 0.15},
+    {"vo": "Rahasianya bukan air yang tak terbatas, tapi *keseimbangan* antara air yang *masuk* dan yang disedot.", "hold": 0.15},
+    {"vo": "Di sumur modern, *sensor* otomatis mantau *batas* aman pompa supaya permukaan air tetap *stabil*.", "hold": 0.15},
+    {"vo": "Makanya sumur tua ini tetap *mengalir* terus. Mau bedah cara kerja *apa lagi* pakai 3D? Tulis di komentar ya!", "hold": 0.2}
   ]
 }

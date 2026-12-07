@@ -407,16 +407,31 @@ function headlines(t) {
 function setChapters(list, recap = null) { CHAP = { list, recap }; }
 function chapterBadges(t) {
   if (!CHAP.list || !CHAP.list.length) return '';
-  // Editorial Diorama Kicker (diorama / multi-chapter style: [{at, eyebrow?, title?, label?, tone?, scrim?}, ...])
+  // Editorial Diorama Kicker (diorama / multi-chapter style: [{at, eyebrow?, title?, label?, tone?, scrim?, phase?}, ...])
   if (TH.badge === 'tracker' || CHAP.list.some(c => c.label || c.title)) {
-    const n = CHAP.list.length;
+    const rawN = CHAP.list.length;
     let idx = -1;
-    for (let i = 0; i < n; i++) if (t >= CHAP.list[i].at) idx = i;
+    for (let i = 0; i < rawN; i++) if (t >= CHAP.list[i].at) idx = i;
     if (idx < 0) return '';
     const cur = CHAP.list[idx];
-    const nextAt = idx + 1 < n ? CHAP.list[idx + 1].at : (D.outroAt || D.total);
-    const segProg = clamp((t - cur.at) / Math.max(0.2, nextAt - cur.at));
     const opts = CHAP.recap && typeof CHAP.recap === 'object' && !('at' in CHAP.recap) ? CHAP.recap : {};
+
+    // Group consecutive entries sharing the same phase key so toggling `scrim` within a phase does not split progress segments
+    const phaseKey = c => c.phase != null ? `p:${c.phase}` : `${c.eyebrow || ''}|${c.title || c.label || ''}`;
+    const phases = [];
+    for (let i = 0; i < rawN; i++) {
+      const k = phaseKey(CHAP.list[i]);
+      if (!phases.length || phases[phases.length - 1].key !== k) {
+        phases.push({ key: k, startIdx: i, endIdx: i, at: CHAP.list[i].at });
+      } else {
+        phases[phases.length - 1].endIdx = i;
+      }
+    }
+    const n = phases.length;
+    const pIdx = phases.findIndex(ph => idx >= ph.startIdx && idx <= ph.endIdx);
+    const curPhase = phases[pIdx];
+    const nextAt = pIdx + 1 < n ? phases[pIdx + 1].at : (D.outroAt || D.total);
+    const segProg = clamp((t - curPhase.at) / Math.max(0.2, nextAt - curPhase.at));
 
     const TONES = {
       red: { bg: '#E5484D', fg: '#FFFFFF' },
@@ -428,9 +443,9 @@ function chapterBadges(t) {
     const scrimMode = cur.scrim || opts.scrim || 'dark';
     const light = scrimMode === 'light';
 
-    const titleRaw = cur.title || cur.label || `Bab ${idx + 1}`;
-    const eyebrowRaw = cur.eyebrow || opts.topic || `BAB ${idx + 1}`;
-    const idxTag = `${String(idx + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`;
+    const titleRaw = cur.title || cur.label || `Bab ${pIdx + 1}`;
+    const eyebrowRaw = cur.eyebrow || opts.topic || `BAB ${pIdx + 1}`;
+    const idxTag = `${String(pIdx + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`;
     const eyebrow = `${idxTag} · ${eyebrowRaw.toUpperCase()}`;
 
     // Calm persistence: only animate entry when the kicker title actually changes
@@ -455,13 +470,13 @@ function chapterBadges(t) {
         `</linearGradient></defs><rect x="0" y="0" width="1080" height="330" fill="url(#${sid})"/>`;
     }
 
-    // 2. Mini segmented progress bar across chapters
+    // 2. Mini segmented progress bar across logical phases
     const barW = 248, barGap = 7, segW = (barW - barGap * (n - 1)) / n, barY = 92;
     const trackFill = light ? 'rgba(19,26,46,0.18)' : 'rgba(255,255,255,0.24)';
     for (let i = 0; i < n; i++) {
       const sx = x0 + i * (segW + barGap);
       s += `<rect x="${f(sx)}" y="${barY}" width="${f(segW)}" height="7" rx="3.5" fill="${trackFill}"/>`;
-      const fillFrac = i < idx ? 1 : i === idx ? segProg : 0;
+      const fillFrac = i < pIdx ? 1 : i === pIdx ? segProg : 0;
       if (fillFrac > 0.01) {
         s += `<rect x="${f(sx)}" y="${barY}" width="${f(Math.max(7, segW * fillFrac))}" height="7" rx="3.5" fill="${tone.bg}"/>`;
       }
@@ -754,25 +769,26 @@ function stamp(label, t, ts, x, y, col = C.accent, rot = -8, size = 130) {
     `<text x="0" y="6" font-family="${HEAD_FONT}" font-size="${size}" fill="${col}" text-anchor="middle" dominant-baseline="central" letter-spacing="4">${esc(label)}</text>`);
 }
 
-// small source note, so viewers can check the claim
-function cite(text, t, t0, t1, y = 1395) {
+// small source note, so viewers can check the claim (diorama defaults to y = 1520 to stay below active captions)
+function cite(text, t, t0, t1, y = null) {
+  const cy = y ?? (TH.fx === 'hud' ? 1520 : 1395);
   const o = P(t, t0, 0.3) * (1 - P(t, t1, 0.3));
   if (o <= 0) return '';
   if (TH.fx === 'hud') {
     const w = measure(text, 24, 700, FONT) + 34;
-    return G('', o * 0.9, `<rect x="${f(540 - w / 2)}" y="${y - 20}" width="${f(w)}" height="40" rx="14" fill="#131A2E" fill-opacity="0.72" stroke="#2D3B5E" stroke-width="1.5"/>` +
-      txt(text, 540, y + 1, 24, '#CBD5E1', 700));
+    return G('', o * 0.9, `<rect x="${f(540 - w / 2)}" y="${cy - 20}" width="${f(w)}" height="40" rx="14" fill="#131A2E" fill-opacity="0.72" stroke="#2D3B5E" stroke-width="1.5"/>` +
+      txt(text, 540, cy + 1, 24, '#CBD5E1', 700));
   }
   if (TH.cap.mode === 'bar') {
     const w = measure(text, 26, 500, uiFont()) + 44;
-    return G('', o, `<rect x="${f(540 - w / 2)}" y="${y - 22}" width="${f(w)}" height="44" fill="#fff" opacity="0.92"/>` +
-      `<rect x="${f(540 - w / 2)}" y="${y - 22}" width="8" height="44" fill="${C.accent}"/>` +
-      `<text x="544" y="${y + 1}" font-family="${uiFont()}" font-weight="500" font-size="26" fill="${C.ink}" text-anchor="middle" dominant-baseline="central">${esc(text)}</text>`);
+    return G('', o, `<rect x="${f(540 - w / 2)}" y="${cy - 22}" width="${f(w)}" height="44" fill="#fff" opacity="0.92"/>` +
+      `<rect x="${f(540 - w / 2)}" y="${cy - 22}" width="8" height="44" fill="${C.accent}"/>` +
+      `<text x="544" y="${cy + 1}" font-family="${uiFont()}" font-weight="500" font-size="26" fill="${C.ink}" text-anchor="middle" dominant-baseline="central">${esc(text)}</text>`);
   }
-  if (TH.cap.mode === 'hand') return G('', o, hand(text, 540, y, 38, C.muted));
+  if (TH.cap.mode === 'hand') return G('', o, hand(text, 540, cy, 38, C.muted));
   const size = 26, w = measure(text, size, 800) + 40;
-  return G('', o, `<rect x="${f(540 - w / 2)}" y="${y - 22}" width="${f(w)}" height="44" rx="22" fill="#fff" opacity="0.85" ${stroke(3, C.line)}/>` +
-    txt(text, 540, y + 1, size, C.muted, 800));
+  return G('', o, `<rect x="${f(540 - w / 2)}" y="${cy - 22}" width="${f(w)}" height="44" rx="22" fill="#fff" opacity="0.85" ${stroke(3, C.line)}/>` +
+    txt(text, 540, cy + 1, size, C.muted, 800));
 }
 
 // handwritten note
@@ -1352,6 +1368,39 @@ function brandBadge(text, { x = 948, y = 168, r = 68, fill = C.accent, col = '#1
   return G(T(x, y), 1, inner);
 }
 
+// hudCtaPill(text, t, t0, opts): dark-navy comment CTA pill with gold border and *accent* highlight
+function hudCtaPill(text, t, t0, { y = 1585, tOut = Infinity, accent = C.yellow, size = 32, maxW = 860 } = {}) {
+  if (t < t0 || t > tOut + 0.45) return '';
+  const p = pop(t, t0, 0.35), out = P(t, tOut, 0.35, E.inCubic);
+  const op = p.o * (1 - out);
+  if (op <= 0.02) return '';
+  const parts = text.split(/(\*[^*]+\*)/).filter(Boolean).map(seg => ({
+    s: seg.startsWith('*') ? seg.slice(1, -1) : seg,
+    hi: seg.startsWith('*'),
+  }));
+  const plain = parts.map(pt => pt.s).join('');
+  let fs = size;
+  const rawW = measure(plain, fs, 900, FONT);
+  if (rawW + 84 > maxW) fs *= (maxW - 84) / rawW;
+  const w = Math.min(maxW, measure(plain, fs, 900, FONT) + 84);
+  const h = Math.round(fs * 2.55);
+  const spans = parts.map(pt => pt.hi ? `<tspan fill="${accent}">${esc(pt.s)}</tspan>` : esc(pt.s)).join('');
+  return G(T(540, y, p.s * (1 - 0.06 * out)), op,
+    `<rect x="${f(-w / 2 + 4)}" y="${f(-h / 2 + 7)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="#000" opacity="0.3"/>` +
+    `<rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="#131A2E" fill-opacity="0.94" stroke="${accent}" stroke-width="4"/>` +
+    `<text x="0" y="2" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-weight="900" font-size="${f(fs)}" fill="#FFFFFF">${spans}</text>`);
+}
+
+// thumbTopScrim(opts): soft top gradient behind thumbnail titles on bright AI backgrounds
+function thumbTopScrim({ height = 520, color = '#0B1320', opacity = 0.56 } = {}) {
+  const sid = uid('tscr');
+  return `<defs><linearGradient id="${sid}" x1="0" y1="0" x2="0" y2="1">` +
+    `<stop offset="0%" stop-color="${color}" stop-opacity="${opacity}"/>` +
+    `<stop offset="55%" stop-color="${color}" stop-opacity="${f(opacity * 0.32)}"/>` +
+    `<stop offset="100%" stop-color="${color}" stop-opacity="0"/>` +
+    `</linearGradient></defs><rect x="0" y="0" width="1080" height="${height}" fill="url(#${sid})"/>`;
+}
+
 // thumbBg(src): full-bleed 1080x1920 image layer for AI-illustrated thumbnails (hides #gl WebGL canvas)
 function thumbBg(src = null) {
   const href = src || (D && D.thumbBgData) || '';
@@ -1425,11 +1474,11 @@ function renderAt(t) {
   let world = '', ui = '';
   if (mode3D()) {
     IMPACTS = []; FLASHES = []; VOL_N = 0; UID_N = 0;
-    // Render 3D scene first so D3.project() matches the exact camera for drawOverlay()
-    const cam = D3.camera3DAt(t);
-    D3.render(t);
+    // Update camera & 3D scene first so D3.project() matches camera for drawOverlay(); render WebGL only once after shake
+    let cam = D3.applyCamera(t);
+    if (typeof draw3D === 'function') draw3D(t, D3);
     const worldInner = worldMode() ? drawWorld(t, cam) : '';
-    const overlayInner = typeof drawOverlay === 'function' ? drawOverlay(t, cam) : '';
+    let overlayInner = typeof drawOverlay === 'function' ? drawOverlay(t, cam) : '';
     const headSvg = headlines(t);
 
     let shakeX = 0, shakeY = 0, flashOp = 0;
@@ -1443,8 +1492,12 @@ function renderAt(t) {
       if (u >= 0 && u < 0.12) flashOp = Math.max(flashOp, 0.35 * imp.k * (1 - u / 0.12));
     }
     if (Math.abs(shakeX) > 0.001 || Math.abs(shakeY) > 0.001) {
-      D3.render(t, { x: shakeX, y: shakeY, z: 0 });
+      cam = D3.applyCamera(t, { x: shakeX, y: shakeY, z: 0 });
+      // Re-project SVG overlay against shaken camera so hudTag leader lines stay locked to 3D targets
+      IMPACTS = []; VOL_N = 0; UID_N = 0;
+      overlayInner = typeof drawOverlay === 'function' ? drawOverlay(t, cam) : '';
     }
+    D3.present();
     document.getElementById('world').removeAttribute('filter');
     world = worldInner;
     if (flashOp > 0.005) ui += `<rect width="1080" height="1920" fill="#fff" opacity="${f(flashOp)}"/>`;
@@ -1507,7 +1560,10 @@ function renderAt(t) {
   }
   document.getElementById('world').innerHTML = world;
   document.getElementById('ui').innerHTML = ui;
-  document.getElementById('v').style.filter = FLASHES.length ? 'invert(1) hue-rotate(180deg)' : '';
+  const invFilter = FLASHES.length ? 'invert(1) hue-rotate(180deg)' : '';
+  document.getElementById('v').style.filter = invFilter;
+  const glEl = document.getElementById('gl');
+  if (glEl) glEl.style.filter = mode3D() ? invFilter : '';
 }
 
 // a topic's drawThumbnail() returns the 1080x1920 picture: a string, or {world, ui} where ui sits
@@ -1517,7 +1573,10 @@ async function renderThumbnail() {
   VOL_N = 0; UID_N = 0;
   document.getElementById('v').style.filter = '';
   const gl = document.getElementById('gl');
-  if (gl && mode3D()) gl.style.display = 'block';
+  if (gl) {
+    gl.style.filter = '';
+    if (mode3D()) gl.style.display = 'block';
+  }
   const r = await drawThumbnail();
   document.getElementById('world').innerHTML = typeof r === 'string' ? r : (r.world || '');
   document.getElementById('ui').innerHTML = typeof r === 'string' ? '' : r.ui || '';
@@ -1626,9 +1685,22 @@ async function init(data) {
 
 // timeline facts for `build_video.py <topic> check`
 function qaInfo() {
-  const cams = mode3D() ? D3.qaCams() : CAM.slice(1).map(k => [k.at, k.at + (k.dur || 0.8)]);
-  return { heads: HEADS.map(h => [h.at, h.outAt]), cams,
-    chapters: CHAP.list.map(c => c.at), outroAt: D.outroAt || D.total, is3d: mode3D() };
+  const is3d = mode3D();
+  const cams = is3d ? D3.qaCams() : CAM.slice(1).map(k => [k.at, k.at + (k.dur || 0.8)]);
+  const phaseKeys = [];
+  for (const c of CHAP.list) {
+    const k = c.phase != null ? `p:${c.phase}` : `${c.eyebrow || ''}|${c.title || c.label || ''}`;
+    if (!phaseKeys.length || phaseKeys[phaseKeys.length - 1] !== k) phaseKeys.push(k);
+  }
+  return {
+    heads: HEADS.map(h => [h.at, h.outAt]),
+    cams,
+    chapters: CHAP.list.map(c => c.at),
+    phaseCount: phaseKeys.length,
+    camLoopDist: is3d ? D3.qaCamLoop(D.total) : 0,
+    outroAt: D.outroAt || D.total,
+    is3d,
+  };
 }
 
 // warm paper palette used by world-mode topics (style: "paper")

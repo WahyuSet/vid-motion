@@ -447,8 +447,17 @@ def check_report(data, qa):
     if (not qa.get("is3d") and (not heads or heads[0][0] > 0.5)) or (heads and heads[0][0] > 0.5):
         first = f"{heads[0][0]:.1f} s" if heads else "never"
         warn.append(f"hook: first headline at {first}; show the question from frame 0 (headline + big subject)")
-    if total > 75 and len(qa.get("chapters", [])) < 3:
-        warn.append(f"chapters: {len(qa.get('chapters', []))} chapter(s) for a {total:.0f} s Short; add 3-5 numbered chapters to hold retention")
+    if qa.get("is3d"):
+        chaps = qa.get("chapters", [])
+        if not chaps or chaps[0] > 0.5:
+            first_c = f"{chaps[0]:.1f} s" if chaps else "never"
+            warn.append(f"hook: first diorama kicker at {first_c}; start setChapters at t = 0")
+        loop_dist = qa.get("camLoopDist", 0)
+        if loop_dist > 1.2:
+            warn.append(f"loop: 3D camera ends {loop_dist:.1f} units away from frame 0 pose; return smoothly to opening view")
+    phase_n = qa.get("phaseCount", len(qa.get("chapters", [])))
+    if total > 75 and phase_n < 3:
+        warn.append(f"chapters: {phase_n} phase(s) for a {total:.0f} s Short; add 3-5 numbered phases to hold retention")
     scenes = data["scenes"]
     for i, sc in enumerate(scenes):
         ws = sc["words"]
@@ -473,9 +482,13 @@ def check_report(data, qa):
 
 
 def preview_times(data):
-    times = []
+    is_diorama = data.get("style") == "diorama" or data.get("theme") == "diorama"
+    times = [0.0] if is_diorama else []
     for sc in data["scenes"]:
-        times += [sc["start"] + (sc["end"] - sc["start"]) * 0.55, sc["end"] - 0.12]
+        mid_frac = 0.32 if is_diorama else 0.55  # 32% catches diorama's 0-40% Show-What-You-Say trigger
+        times += [sc["start"] + (sc["end"] - sc["start"]) * mid_frac, sc["end"] - 0.12]
+    if is_diorama:
+        times.append(max(0.0, data["total"] - 0.1))
     return times
 
 
@@ -589,7 +602,6 @@ def main():
         raise SystemExit(__doc__)
     topic = args[0]
     preview_only = "preview" in args[1:]
-    workers = next((int(a.split("=")[1]) for a in args if a.startswith("workers=")), min(6, max(1, os.cpu_count() // 2)))
     topic_dir = ROOT / "topics" / topic
     script = json.loads((topic_dir / "script.json").read_text(encoding="utf-8"))
     if "narasi" in args[1:]:
@@ -600,6 +612,9 @@ def main():
     OUT = ROOT / "output" / f"{topic}.mp4"
     OUT.parent.mkdir(exist_ok=True)
     data, clips = timeline(script, topic_dir)
+    is_diorama = data.get("style") == "diorama" or data.get("theme") == "diorama"
+    default_workers = min(3 if is_diorama else 6, max(1, os.cpu_count() // 2))
+    workers = next((int(a.split("=")[1]) for a in args if a.startswith("workers=")), default_workers)
     if "thumb" in args[1:]:
         # Optional AI-illustrated thumbnail background (script.json "thumbnail": {"bg": "..."} or topics/<id>/thumb-bg.*)
         tb_cfg = script.get("thumbnail") if isinstance(script.get("thumbnail"), dict) else {}

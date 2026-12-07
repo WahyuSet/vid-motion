@@ -1,9 +1,11 @@
 ---
 name: tulis-naskah
-description: Research an approved idea and write its voice-over script (topics/<id>/script.json), its sources and a beat plan, then stop for human approval. Use when an idea in ideas.md has status disetujui and a script is needed.
+description: Research an approved 2D idea and write its voice-over script (topics/<id>/script.json), its sources and a beat plan, then stop for human approval. Use when an idea in ideas.md has status disetujui and a script is needed. For channel `diorama` (3D Three.js), use `skills/diorama/SKILL.md`.
 ---
 
-# tulis-naskah: research and script one approved idea
+# tulis-naskah: research and script one approved 2D idea
+
+> **Channel `diorama` (3D Three.js):** pakai skill khusus 3D di `skills/diorama/SKILL.md` → `naskah.md` (file ini khusus 2D SVG).
 
 Input: an idea `id` whose status in `ideas.md` is `disetujui`. If it is not, stop and say so.
 Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.md`, status `naskah`.
@@ -20,17 +22,8 @@ Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.m
 
 ## 2. Write the script (`topics/<id>/script.json`)
 
-Follow the schema in `AGENTS.md`: `"style": "paper"` (or `"style": "diorama"` for channel `diorama`) and `"channel": "<channel>"`.
+Follow the schema in `AGENTS.md`: `"style": "paper"` and `"channel": "<channel>"`.
 - **Standard Short (40–60 s):** 9–11 entries, ~80–100 words total (`cicaktahu`, `tikus`, `stickman`, `sejarah`).
-- **Deep Multi-Chapter Short (`"format": "deep"`, channel `diorama`):** total target **45–150 s (3–5 bab)** across three tiers per `channels/diorama/RULES.md` — **Short 45–60 s (3 bab)**, **Single-Mechanism Explainer 75–95 s (4 bab, 12–16 entries, ~160–200 words — default for "kenapa / cara kerja")**, or **Layered Deep Mystery 100–150 s (4–5 bab, 18–24 entries, ~220–290 words)**. Set `"fps": 30`, `"gap": 0.16`, `"pause": 0.22`, `"outro": ""` (no end card), and minimal `hold` (0–0.25 s only on big physical impacts). Organize into **3–5 phases** with short Editorial Kicker headlines (`eyebrow`, `title` 2–4 words with 1 `*starred*` highlight, `tone: 'amber' | 'red' | 'blue' | 'green'`).
-  - **Write 1 seamless oral story first (Causal Investigation Chain, NOT disconnected fact-slides):** every phase must grow directly out of the previous phase's question or failure (*e.g., 18-ton coin-sized contact → concrete shatters → ordinary iron snaps or dents → aluminum fatigues → high-carbon steel flexes & rebounds + bonus low friction + ballast system*), then split into lines. Read the full text aloud before splitting: if any transition sounds like changing a PowerPoint slide ("Keuntungan besar lainnya...", "Selanjutnya..."), rewrite it as a natural spoken link (`tapi`, `coba`, `nah`, `ternyata`, `makanya`).
-  - **VO for Ears, HUD for Eyes (Light Cognitive Load):** keep VO conversational with concrete everyday analogies; move standard codes, regulation numbers, and dense metallurgy/chemistry labels (`PM 60`, `EN 13674`, `R260`, `megapascal`, `proses Bessemer 1856`) into on-screen **HUD cards & `cite` pills** instead of reciting them all aloud.
-  - **Comment-Prompting Closing CTA (`diorama`):** end the last line with a warm, organic comment hook right after the loop callback (avoid generic `"Jangan lupa like dan subscribe"`), varying the phrasing from the last 3 videos (e.g. `"Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!"`).
-  - **Prose filter for `diorama`:** apply `antislop-copywriting` + `humanizer-indonesia` (register santai) when those skills are available; otherwise enforce these rules directly before finalizing:
-    - Zero calques and zero textbook connectors: replace `sehingga` → `jadi`, `sedangkan` → `sementara`/`tapi`, `memiliki` → `punya`, `melampaui` → `jauh di atas`, `merupakan`/`yaitu` → cut, `bertumpu pada` → `numpu di`, `menyalurkan` → `ngalirin`/`nyebar`.
-    - Vary spoken sentence length naturally (**4–12 words** per sentence; split heavy 18-word clauses).
-    - Zero em dashes (`—`), zero en dashes (`–`), zero ALL-CAPS emphasis, zero invented specifics.
-  - **Original voice:** keep `vid-motion`'s investigative curiosity voice — never copy another channel's catchphrases or roleplay templates.
 
 Story formula:
 1. **Hook (line 1, < 2 s):** the question or surprising claim of the whole video, said first, and visible from
@@ -91,8 +84,7 @@ Read the last three rows of the channel in `ideas.md` and their `script.json` be
   in one line. The tag "Masa sih?" at most once per three videos.
 - **the closing shape.** Rotate: a local tip, a question to the viewer, a callback that loops to the hook, one
   bonus fact. Health lines still point to a doctor when RULES.md requires it, but say it in a new way and keep
-  it short (the description carries the full disclaimer). For `diorama`, keep the loop + comment CTA from
-  `channels/diorama/RULES.md`, but vary the CTA phrasing across videos.
+  it short (the description carries the full disclaimer).
 - **the verdict words.** "Faktanya, itu mitos!" is one option; "Ternyata kebalikannya", "Setengah benar",
   "Sains bilang beda" are others.
 
@@ -105,36 +97,28 @@ Read the last three rows of the channel in `ideas.md` and their `script.json` be
 
 ## 3. Beat plan (`topics/<id>/plan.md`)
 
-- **For 2D channels (`cicaktahu`, `tikus`, `stickman`, `sejarah`):** a table with one row per script line (visual,
-  camera, 2–4 word headline, chapter icon, mascot role — at least hook/verdict/ending for mascot channels — and
-  sound cues), plus a short `## Dunia` section describing what the single continuous world contains and where
-  things sit. Prefer one memorable visual analogy (like the water tanks in burung-listrik).
-- **For `diorama` (3D):** instead of the 2D table above, write `## Dunia` (the 3D zones and full backgrounds) +
-  **`## Peta Aksi` (Show What You Say)** as a single unified table before coding:
-  `| Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak) | Kicker (eyebrow / title / tone) |`
-  Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, memipih, menyebar*) must map to an
-  actual visible 3D actuator/deformation triggered in the first 40% of its sentence AND paired with continuous
-  secondary mechanical life (sparks, rubble bounce, dust, heat vapor, suspension bounce, marching arrows).
+A table, one row per script line: the visual (what is drawn, where the camera is), the headline (2–4 words),
+the chapter icon, mascot role (at least hook, verdict, ending for mascot channels), sound cues.
+Then a short `## Dunia` section: what the single continuous world contains and where things sit, so the camera
+can travel between them. Prefer one memorable visual analogy (like the water tanks in burung-listrik).
 
 ## 4. Check the length
 
-Create a minimal `topics/<id>/scenes.js` (see "Minimal topic stubs" in `AGENTS.md` — use the **3D `diorama` stub**
-for `diorama` so `mode3D()` activates the `diorama` theme) and run `python build_video.py <id> preview`.
-This synthesizes the voice. Read `build/<id>/tts/scene*.json`:
-- Total length **40–60 s** for standard Shorts, or **45–150 s** for `diorama` (45–60 s Short / 75–95 s default explainer / 100–150 s deep mystery). Cut or add words to fit.
+Create a minimal `topics/<id>/scenes.js` (see the 2D stub under "Minimal topic stubs" in `AGENTS.md`) and run
+`python build_video.py <id> preview`. This synthesizes the voice. Read `build/<id>/tts/scene*.json`:
+- Total length **40–60 s**. Cut or add words to fit.
 - Every number and unusual word was read correctly (compare the `w` entries with your text).
 
 ## 5. Self-check, then stop
 
 - [ ] every factual sentence maps to a bullet in `sources.md`
 - [ ] hook is the video's question/claim, under 2 s; verdict present for mitos-fakta
-- [ ] one sentence per line where possible; for standard Shorts 45–55 s is the sweet spot (the end card adds ~2.4 s when `outro` is on; `diorama` uses `"outro": ""`)
+- [ ] one sentence per line where possible; 45–55 s is the sweet spot (the end card adds ~2.4 s when `outro` is on)
 - [ ] no invented specifics; every source named (no "kata para ahli"); no hype words, filler, signposting or
       generic send-off; no em dashes, ALL-CAPS emphasis, emojis or quotes in `vo`
-- [ ] hook shape, closing shape (or CTA phrasing for `diorama`) and verdict words differ from the channel's last three videos
-- [ ] duration fits the channel format (40–60 s standard, or 45–150 s with 3–5 phases for `diorama`); 1–2 keywords per line
+- [ ] hook shape, closing shape and verdict words differ from the channel's last three videos
+- [ ] total length 40–60 s; 1–2 keywords per line
 - [ ] local reference somewhere; ending loops back to the opening picture
-- [ ] for `diorama`: written as 1 flowing oral story first, prose-filtered (`antislop-copywriting` + `humanizer-indonesia` register santai, or the inline rules above), `"fps": 30`, `"gap": 0.16`, `"outro": ""`, and `plan.md` includes `## Dunia` + `## Peta Aksi`
 
 Set the idea's status to `naskah` in `ideas.md`, then ask with `request_user_input`: show the script lines,
 the duration, and the source list, and ask for approval or changes. Only the human sets `naskah-ok`.

@@ -81,12 +81,13 @@ const D3 = (() => {
   }
 
   // ---------- 3D camera keyframes ----------
-  // keys: [{ pos: [x,y,z], look: [x,y,z], fov: 38 }, { at, dur, pos, look, fov?, ease? }, ...]
+  // keys: [{ pos: [x,y,z], look: [x,y,z], fov: 38, drift?: 0.04 }, { at, dur, pos?, look?, fov?, drift?, ease?, orbit? }, ...]
+  // Use dur: 0 for an instant hard cut, drift: 0 for a locked hold, orbit: true|{center?, angle?, radius?, y?, dir?} for circular arcs.
   function setCamera3D(keys) {
     S.camKeys = keys || [];
   }
 
-  function camera3DAt(t) {
+  function camera3DAt(t, noDrift = false) {
     if (!S.camKeys.length) {
       return { pos: [12, 10, 14], look: [0, 0, 0], fov: 38, drift: 0.04 };
     }
@@ -98,17 +99,41 @@ const D3 = (() => {
 
     for (let i = 1; i < S.camKeys.length; i++) {
       const k = S.camKeys[i];
-      if (t <= k.at) break;
+      if (t < k.at || (t === k.at && (k.dur ?? 0.9) > 0)) break;
       const easeFn = typeof k.ease === 'function' ? k.ease : (E[k.ease] || E.inOutCubic);
-      const p = easeFn(clamp((t - k.at) / (k.dur || 0.9)));
-      if (k.pos) pos = [lerp(pos[0], k.pos[0], p), lerp(pos[1], k.pos[1], p), lerp(pos[2], k.pos[2], p)];
+      const dur = k.dur ?? 0.9;
+      const p = dur <= 0 ? 1 : easeFn(clamp((t - k.at) / dur));
+      if (k.orbit) {
+        const ob = typeof k.orbit === 'object' ? k.orbit : {};
+        const center = ob.center || k.look || look;
+        const dx0 = pos[0] - center[0], dz0 = pos[2] - center[2];
+        const r0 = Math.hypot(dx0, dz0), a0 = Math.atan2(dz0, dx0);
+        let a1, r1, y1;
+        if (k.pos) {
+          const dx1 = k.pos[0] - center[0], dz1 = k.pos[2] - center[2];
+          r1 = Math.hypot(dx1, dz1);
+          let da = Math.atan2(dz1, dx1) - a0;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          a1 = a0 + (ob.dir ? Math.sign(ob.dir) * Math.abs(da) : da);
+          y1 = k.pos[1];
+        } else {
+          a1 = a0 + (ob.angle ?? Math.PI * 0.35);
+          r1 = ob.radius ?? r0;
+          y1 = ob.y ?? pos[1];
+        }
+        const a = lerp(a0, a1, p), r = lerp(r0, r1, p);
+        pos = [center[0] + Math.cos(a) * r, lerp(pos[1], y1, p), center[2] + Math.sin(a) * r];
+      } else if (k.pos) {
+        pos = [lerp(pos[0], k.pos[0], p), lerp(pos[1], k.pos[1], p), lerp(pos[2], k.pos[2], p)];
+      }
       if (k.look) look = [lerp(look[0], k.look[0], p), lerp(look[1], k.look[1], p), lerp(look[2], k.look[2], p)];
       if (k.fov != null) fov = lerp(fov, k.fov, p);
       if (k.drift != null) drift = lerp(drift, k.drift, p);
     }
 
-    // Gentle living breathing drift so static shots still feel cinematic
-    if (drift > 0) {
+    // Gentle living breathing drift so static shots still feel cinematic (set drift: 0 for locked hold)
+    if (!noDrift && drift > 0) {
       pos[0] += Math.sin(t * 0.65) * drift;
       pos[1] += Math.cos(t * 0.85) * drift * 0.7;
     }
@@ -129,14 +154,13 @@ const D3 = (() => {
 
   // Project a 3D world coordinate to 1080x1920 SVG screen space
   function project(x, y, z) {
-    if (!S.active) return { x: 540, y: 960, visible: false };
+    if (!S.active) return { x: 540, y: 960, z: 0, inDepth: false, visible: false };
     S._v3.set(x, y, z).project(S.camera);
-    return {
-      x: (S._v3.x * 0.5 + 0.5) * S.w,
-      y: (-S._v3.y * 0.5 + 0.5) * S.h,
-      z: S._v3.z,
-      visible: S._v3.z >= -1 && S._v3.z <= 1,
-    };
+    const px = (S._v3.x * 0.5 + 0.5) * S.w;
+    const py = (-S._v3.y * 0.5 + 0.5) * S.h;
+    const inDepth = S._v3.z >= -1 && S._v3.z <= 1;
+    const inFrame = px >= -40 && px <= S.w + 40 && py >= -40 && py <= S.h + 40;
+    return { x: px, y: py, z: S._v3.z, inDepth, visible: inDepth && inFrame };
   }
 
   // ---------- Lighting presets ----------
@@ -181,8 +205,14 @@ const D3 = (() => {
   }
 
   // ---------- Procedural canvas textures (100% offline & deterministic) ----------
-  function makeCanvasTex(key, size, drawFn, { repeat = [1, 1], srgb = true } = {}) {
-    if (S._texCache.has(key)) return S._texCache.get(key);
+  function makeCanvasTex(key, size, drawFn, { repeat = [1, 1], srgb = true, clone = false } = {}) {
+    if (S._texCache.has(key)) {
+      const cached = S._texCache.get(key);
+      if (!clone) return cached;
+      const copy = cached.clone();
+      copy.needsUpdate = true;
+      return copy;
+    }
     const cv = document.createElement('canvas');
     cv.width = size;
     cv.height = size;
@@ -194,13 +224,18 @@ const D3 = (() => {
     if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     S._texCache.set(key, tex);
+    if (clone) {
+      const copy = tex.clone();
+      copy.needsUpdate = true;
+      return copy;
+    }
     return tex;
   }
 
   const tex = {
     // Weathered sand / alluvium ("Batu lapuk")
-    soil({ base = '#CFA972', dark = '#A67C46', light = '#E4CA9E', seed = 11, repeat = [2, 2] } = {}) {
-      const key = `soil_${base}_${dark}_${seed}_${repeat}`;
+    soil({ base = '#CFA972', dark = '#A67C46', light = '#E4CA9E', seed = 11, repeat = [2, 2], clone = false } = {}) {
+      const key = `soil_${base}_${dark}_${light}_${seed}_${repeat}`;
       return makeCanvasTex(key, 512, (g, n) => {
         const rand = seededRand(seed);
         g.fillStyle = base;
@@ -233,11 +268,11 @@ const D3 = (() => {
           g.fill();
         }
         g.globalAlpha = 1;
-      }, { repeat });
+      }, { repeat, clone });
     },
 
     // Fractured gray bedrock with organic cracks (returns { map, bumpMap })
-    bedrock({ base = '#747B7E', crack = '#383E41', seed = 23, repeat = [2, 2], blueGlow = false } = {}) {
+    bedrock({ base = '#747B7E', crack = '#383E41', seed = 23, repeat = [2, 2], blueGlow = false, clone = false } = {}) {
       const mapKey = `bed_${base}_${crack}_${seed}_${repeat}_${blueGlow}`;
       const map = makeCanvasTex(mapKey, 512, (g, n) => {
         const rand = seededRand(seed);
@@ -287,7 +322,7 @@ const D3 = (() => {
           g.fillRect(rand() * n, rand() * n, 2 + rand() * 2, 2 + rand() * 2);
         }
         g.globalAlpha = 1;
-      }, { repeat });
+      }, { repeat, clone });
 
       const bumpKey = `bedbump_${seed}_${repeat}`;
       const bumpMap = makeCanvasTex(bumpKey, 512, (g, n) => {
@@ -301,13 +336,13 @@ const D3 = (() => {
           g.arc(rand() * n, rand() * n, 3 + rand() * 14, 0, Math.PI * 2);
           g.fill();
         }
-      }, { repeat, srgb: false });
+      }, { repeat, srgb: false, clone });
 
       return { map, bumpMap };
     },
 
     // Crisp brick masonry (well casing, masonry wall)
-    brick({ base = '#A7724A', mortar = '#59412C', cols = 8, rows = 14, seed = 31, repeat = [2, 2] } = {}) {
+    brick({ base = '#A7724A', mortar = '#59412C', cols = 8, rows = 14, seed = 31, repeat = [2, 2], clone = false } = {}) {
       const key = `brick_${base}_${mortar}_${cols}_${rows}_${seed}_${repeat}`;
       return makeCanvasTex(key, 512, (g, n) => {
         const rand = seededRand(seed);
@@ -326,21 +361,23 @@ const D3 = (() => {
             g.fillRect(c * bw + off + pad, r * bh + pad, bw - pad * 2, 3);
           }
         }
-      }, { repeat });
+      }, { repeat, clone });
     },
 
     // Shimmering water caustics
-    water({ base = '#2C90D6', light = '#7ED5FF', seed = 41, repeat = [2, 2] } = {}) {
+    water({ base = '#2C90D6', light = '#7ED5FF', seed = 41, repeat = [2, 2], clone = false } = {}) {
       const key = `water_${base}_${light}_${seed}_${repeat}`;
       return makeCanvasTex(key, 512, (g, n) => {
         const rand = seededRand(seed);
+        const lc = new THREE.Color(light);
+        const lr = Math.round(lc.r * 255), lg = Math.round(lc.g * 255), lb = Math.round(lc.b * 255);
         g.fillStyle = base;
         g.fillRect(0, 0, n, n);
         for (let i = 0; i < 45; i++) {
           const x = rand() * n, y = rand() * n, rx = 26 + rand() * 70, ry = 10 + rand() * 24;
           const gr = g.createRadialGradient(x, y, 0, x, y, rx);
-          gr.addColorStop(0, 'rgba(165,232,255,0.38)');
-          gr.addColorStop(1, 'rgba(44,144,214,0)');
+          gr.addColorStop(0, `rgba(${lr},${lg},${lb},0.42)`);
+          gr.addColorStop(1, `rgba(${lr},${lg},${lb},0)`);
           g.save();
           g.translate(x, y);
           g.scale(1, ry / rx);
@@ -350,7 +387,77 @@ const D3 = (() => {
           g.fill();
           g.restore();
         }
-      }, { repeat });
+      }, { repeat, clone });
+    },
+
+    // Asphalt road surface with optional lane stripes
+    asphalt({ base = '#2A2E35', lines = true, seed = 81, repeat = [4, 1], clone = false } = {}) {
+      const key = `asphalt_${base}_${lines}_${seed}_${repeat}`;
+      return makeCanvasTex(key, 512, (g, n) => {
+        const rand = seededRand(seed);
+        g.fillStyle = base;
+        g.fillRect(0, 0, n, n);
+        for (let i = 0; i < 3000; i++) {
+          const v = Math.floor(28 + rand() * 48);
+          g.fillStyle = `rgb(${v},${v},${v + 4})`;
+          g.fillRect(rand() * n, rand() * n, 2 + rand() * 2, 2 + rand() * 2);
+        }
+        if (lines) {
+          g.fillStyle = 'rgba(238,242,246,0.88)';
+          g.fillRect(0, 26, n, 14);
+          g.fillRect(0, n - 40, n, 14);
+          g.fillStyle = 'rgba(245,184,61,0.9)';
+          for (let x = 20; x < n; x += 128) g.fillRect(x, n / 2 - 8, 74, 16);
+        }
+      }, { repeat, clone });
+    },
+
+    // Architectural / structural concrete with subtle formwork mottling
+    concrete({ base = '#B7B3AA', seed = 87, repeat = [2, 2], clone = false } = {}) {
+      const key = `concrete_${base}_${seed}_${repeat}`;
+      return makeCanvasTex(key, 512, (g, n) => {
+        const rand = seededRand(seed);
+        g.fillStyle = base;
+        g.fillRect(0, 0, n, n);
+        for (let i = 0; i < 70; i++) {
+          const x = rand() * n, y = rand() * n, r = 22 + rand() * 80;
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, i % 2 ? 'rgba(60,62,66,0.09)' : 'rgba(255,255,255,0.09)');
+          gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        for (let i = 0; i < 1200; i++) {
+          const v = rand() > 0.5 ? 70 : 230;
+          g.fillStyle = `rgba(${v},${v},${v},${(0.08 + rand() * 0.14).toFixed(2)})`;
+          g.fillRect(rand() * n, rand() * n, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
+        }
+      }, { repeat, clone });
+    },
+
+    // Brushed or weathered industrial metal
+    metal({ base = '#7A8694', rust = false, seed = 93, repeat = [2, 2], clone = false } = {}) {
+      const key = `metal_${base}_${rust}_${seed}_${repeat}`;
+      return makeCanvasTex(key, 512, (g, n) => {
+        const rand = seededRand(seed);
+        g.fillStyle = base;
+        g.fillRect(0, 0, n, n);
+        for (let i = 0; i < 240; i++) {
+          const y = rand() * n;
+          g.fillStyle = i % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.08)';
+          g.fillRect(0, y, n, 1 + rand() * 2.5);
+        }
+        if (rust) {
+          for (let i = 0; i < 40; i++) {
+            const x = rand() * n, y = rand() * n, r = 14 + rand() * 44;
+            const gr = g.createRadialGradient(x, y, 0, x, y, r);
+            gr.addColorStop(0, 'rgba(150,74,34,0.34)');
+            gr.addColorStop(1, 'rgba(150,74,34,0)');
+            g.fillStyle = gr;
+            g.fillRect(x - r, y - r, r * 2, r * 2);
+          }
+        }
+      }, { repeat, clone });
     },
 
     // Radial glow texture for sprites
@@ -494,6 +601,9 @@ const D3 = (() => {
 
     // Signature 3D green-headed Stickman (#8BD36E) with optional topic gear ('none' | 'proyek' | 'lab')
     stickman({ height = 1.78, gear = 'none', armPose = 'point', face = 'smile' } = {}) {
+      if (!['none', 'proyek', 'lab'].includes(gear)) console.warn(`D3.make.stickman: unknown gear "${gear}", using "none"`);
+      if (!['point', 'cheer', 'idle'].includes(armPose)) console.warn(`D3.make.stickman: unknown armPose "${armPose}", using "idle"`);
+      if (!['smile', 'wow', 'shock'].includes(face)) console.warn(`D3.make.stickman: unknown face "${face}", using "smile"`);
       const g = new THREE.Group();
       const sc = height / 1.78;
       const inkMat = new THREE.MeshStandardMaterial({ color: '#26262E', roughness: 0.65 });
@@ -632,7 +742,7 @@ const D3 = (() => {
       return g;
     },
 
-    // Rising water bubbles or drifting dust particles, deterministic from t
+    // Rising or falling particles (bubbles, dust, rain), deterministic from t (works for speed > 0 or < 0)
     particles(count, { bounds = [2, 6, 1], color = '#BCE9FF', radius = 0.06, speed = 1.2, seed = 77 } = {}) {
       const rand = seededRand(seed);
       const geo = new THREE.SphereGeometry(radius, 8, 8);
@@ -650,7 +760,8 @@ const D3 = (() => {
       mesh.update = (t) => {
         for (let i = 0; i < count; i++) {
           const m = meta[i];
-          const py = ((m.y0 + t * m.spd / bounds[1]) % 1) * bounds[1] - bounds[1] / 2;
+          const frac = (((m.y0 + t * m.spd / bounds[1]) % 1) + 1) % 1;
+          const py = frac * bounds[1] - bounds[1] / 2;
           const px = m.x + Math.sin(t * 2.2 + m.ph) * 0.08;
           dummy.position.set(px, py, m.z);
           dummy.scale.setScalar(m.s);
@@ -660,6 +771,202 @@ const D3 = (() => {
         mesh.instanceMatrix.needsUpdate = true;
       };
       return mesh;
+    },
+
+    // Gradient sky dome eliminating empty void backgrounds
+    skyDome({ top = '#6BAEE5', mid = '#C7E2F5', horizon = '#EDE6D8', bottom = '#D2C8B6', radius = 140 } = {}) {
+      const key = `sky_${top}_${mid}_${horizon}_${bottom}`;
+      const map = makeCanvasTex(key, 256, (g, n) => {
+        const gr = g.createLinearGradient(0, 0, 0, n);
+        gr.addColorStop(0.0, top);
+        gr.addColorStop(0.42, mid);
+        gr.addColorStop(0.68, horizon);
+        gr.addColorStop(1.0, bottom);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, n, n);
+      });
+      map.wrapS = THREE.ClampToEdgeWrapping;
+      map.wrapT = THREE.ClampToEdgeWrapping;
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(radius, 24, 18),
+        new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false })
+      );
+      mesh.renderOrder = -10;
+      return mesh;
+    },
+
+    // Continuous ballistic 3D sparks (contact friction, impact, welding), deterministic from t
+    sparks(count = 16, { color = '#FFB830', radius = 0.045, spread = 1.6, height = 1.4, speed = 2.6, seed = 19 } = {}) {
+      const rand = seededRand(seed);
+      const geo = new THREE.SphereGeometry(radius, 6, 6);
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const mesh = new THREE.InstancedMesh(geo, mat, count);
+      const meta = Array.from({ length: count }, () => ({
+        ang: rand() * Math.PI * 2,
+        vx: (0.35 + rand() * 0.85) * spread,
+        vy: (0.55 + rand() * 0.7) * height,
+        ph: rand(),
+        spd: speed * (0.75 + rand() * 0.55),
+      }));
+      const dummy = new THREE.Object3D();
+      mesh.update = (t, active = true) => {
+        mesh.visible = !!active;
+        if (!active) return;
+        for (let i = 0; i < count; i++) {
+          const m = meta[i];
+          const u = (((m.ph + t * m.spd) % 1) + 1) % 1;
+          const r = m.vx * u;
+          const y = Math.max(0, m.vy * u - 1.45 * m.vy * u * u);
+          dummy.position.set(Math.cos(m.ang) * r, y, Math.sin(m.ang) * r);
+          dummy.scale.setScalar(Math.max(0.01, (1 - u) * 1.15));
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      return mesh;
+    },
+
+    // Expanding & rising 3D dust puff burst at t0, deterministic from t
+    dustPuffs(count = 12, { color = '#D6CBB8', radius = 0.24, spread = 1.8, rise = 1.2, dur = 1.1, seed = 29 } = {}) {
+      const rand = seededRand(seed);
+      const geo = new THREE.SphereGeometry(radius, 10, 8);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.96, transparent: true, opacity: 0.72, depthWrite: false });
+      const mesh = new THREE.InstancedMesh(geo, mat, count);
+      const meta = Array.from({ length: count }, () => ({
+        ang: rand() * Math.PI * 2,
+        dist: (0.35 + rand() * 0.75) * spread,
+        h: (0.4 + rand() * 0.75) * rise,
+        s0: 0.55 + rand() * 0.7,
+        delay: rand() * 0.16,
+      }));
+      const dummy = new THREE.Object3D();
+      mesh.update = (t, t0) => {
+        const uAll = (t - t0) / dur;
+        mesh.visible = uAll > 0 && uAll < 1.25;
+        if (!mesh.visible) return;
+        mat.opacity = 0.72 * clamp(1 - Math.max(0, uAll - 0.35) / 0.85);
+        for (let i = 0; i < count; i++) {
+          const m = meta[i];
+          const u = clamp((t - t0 - m.delay) / dur);
+          const e = E.outCubic(u);
+          dummy.position.set(Math.cos(m.ang) * m.dist * e, m.h * e, Math.sin(m.ang) * m.dist * e);
+          const sc = u > 0 ? m.s0 * (0.35 + 1.15 * e) * (1 - 0.35 * u) : 0.001;
+          dummy.scale.setScalar(Math.max(0.001, sc));
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      return mesh;
+    },
+
+    // Wavy rising heat vapor / steam particles, deterministic from t
+    heatVapor(count = 12, { color = '#FF6A3D', bounds = [1.4, 2.2, 0.8], radius = 0.09, speed = 1.1, seed = 43 } = {}) {
+      const rand = seededRand(seed);
+      const geo = new THREE.SphereGeometry(radius, 8, 8);
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false });
+      const mesh = new THREE.InstancedMesh(geo, mat, count);
+      const meta = Array.from({ length: count }, () => ({
+        x: (rand() - 0.5) * bounds[0],
+        z: (rand() - 0.5) * bounds[2],
+        ph: rand(),
+        spd: speed * (0.7 + rand() * 0.6),
+        w: 0.1 + rand() * 0.14,
+      }));
+      const dummy = new THREE.Object3D();
+      mesh.update = (t, active = true) => {
+        mesh.visible = !!active;
+        if (!active) return;
+        for (let i = 0; i < count; i++) {
+          const m = meta[i];
+          const u = (((m.ph + t * m.spd / bounds[1]) % 1) + 1) % 1;
+          const py = u * bounds[1];
+          const px = m.x + Math.sin(t * 4.2 + m.ph * 12) * m.w;
+          const sc = Math.sin(u * Math.PI) * 1.15;
+          dummy.position.set(px, py, m.z);
+          dummy.scale.set(sc * 0.8, sc * 1.4, sc * 0.8);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      return mesh;
+    },
+
+    // Gravity-bouncing 3D rubble / debris burst at t0, deterministic from t
+    rubbleBurst(count = 14, { color = '#9A968E', size = 0.16, spread = 2.2, height = 1.8, groundY = 0, dur = 1.2, seed = 53 } = {}) {
+      const rand = seededRand(seed);
+      const geo = new THREE.DodecahedronGeometry(size, 0);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true });
+      const mesh = new THREE.InstancedMesh(geo, mat, count);
+      mesh.castShadow = true;
+      const meta = Array.from({ length: count }, () => ({
+        ang: rand() * Math.PI * 2,
+        dist: (0.3 + rand() * 0.8) * spread,
+        h: (0.45 + rand() * 0.7) * height,
+        s: 0.55 + rand() * 0.85,
+        rx: (rand() - 0.5) * 9,
+        rz: (rand() - 0.5) * 9,
+      }));
+      const dummy = new THREE.Object3D();
+      mesh.update = (t, t0) => {
+        const dt = t - t0;
+        mesh.visible = dt >= 0;
+        if (!mesh.visible) return;
+        const u = clamp(dt / dur);
+        for (let i = 0; i < count; i++) {
+          const m = meta[i];
+          const r = m.dist * E.outCubic(u);
+          let y;
+          if (u < 0.65) {
+            const b = u / 0.65;
+            y = groundY + m.h * 4 * b * (1 - b);
+          } else {
+            const b = (u - 0.65) / 0.35;
+            y = groundY + m.h * 0.26 * 4 * b * (1 - b);
+          }
+          dummy.position.set(Math.cos(m.ang) * r, Math.max(groundY + size * 0.5, y), Math.sin(m.ang) * r);
+          dummy.rotation.set(m.rx * u, m.ang, m.rz * u);
+          dummy.scale.setScalar(m.s);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      return mesh;
+    },
+
+    // Marching 3D directional arrows along start -> end (load transfer, fluid flow, airflow)
+    flowArrows(count = 5, { color = '#2D8CFF', start = [0, 1.5, 0], end = [0, -1.5, 0], scale = 0.22, speed = 0.9 } = {}) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.35 });
+      const v0 = new THREE.Vector3(...start), v1 = new THREE.Vector3(...end);
+      const dir = new THREE.Vector3().subVectors(v1, v0).normalize();
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const arrows = [];
+      for (let i = 0; i < count; i++) {
+        const a = new THREE.Group();
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(scale * 0.22, scale * 0.22, scale * 1.4, 8), mat);
+        shaft.position.y = -scale * 0.4;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(scale * 0.55, scale * 0.95, 10), mat);
+        head.position.y = scale * 0.65;
+        a.add(shaft, head);
+        a.quaternion.copy(quat);
+        group.add(a);
+        arrows.push(a);
+      }
+      group.update = (t, active = true) => {
+        group.visible = !!active;
+        if (!active) return;
+        for (let i = 0; i < count; i++) {
+          const u = (((i / count + t * speed) % 1) + 1) % 1;
+          arrows[i].position.lerpVectors(v0, v1, u);
+          const edgeFade = Math.min(1, u * 5, (1 - u) * 5);
+          arrows[i].scale.setScalar(Math.max(0.01, edgeFade));
+        }
+      };
+      return group;
     },
 
     // Displaced low-poly or smooth terrain plane
@@ -687,18 +994,52 @@ const D3 = (() => {
     },
   };
 
-  function render(t, shake = { x: 0, y: 0, z: 0 }) {
+  function present() {
     if (!S.active) return;
-    applyCamera(t, shake);
-    if (typeof draw3D === 'function') draw3D(t, api);
     S.renderer.render(S.scene, S.camera);
     // Ensure GPU finishes before Chromium screenshot captures the WebGL buffer
     const gl = S.renderer.getContext();
     if (gl && gl.finish) gl.finish();
   }
 
+  function render(t, shake = { x: 0, y: 0, z: 0 }) {
+    if (!S.active) return;
+    applyCamera(t, shake);
+    if (typeof draw3D === 'function') draw3D(t, api);
+    present();
+  }
+
+  // One-line Mode A thumbnail helper: positions camera (or uses t), runs draw3D, renders & flushes GPU
+  function renderThumb(t, { pos = null, look = null, fov = null } = {}) {
+    if (!S.active) return;
+    if (pos || look || fov != null) {
+      const base = camera3DAt(t, true);
+      const p = pos || base.pos, l = look || base.look, fv = fov ?? base.fov;
+      S.camera.position.set(p[0], p[1], p[2]);
+      if (Math.abs(S.camera.fov - fv) > 0.01) {
+        S.camera.fov = fv;
+        S.camera.updateProjectionMatrix();
+      }
+      S.camera.lookAt(l[0], l[1], l[2]);
+      S.camera.updateMatrixWorld();
+    } else {
+      applyCamera(t);
+    }
+    if (typeof draw3D === 'function') draw3D(t, api);
+    present();
+  }
+
   function qaCams() {
-    return S.camKeys.slice(1).map(k => [k.at, k.at + (k.dur || 0.9)]);
+    return S.camKeys.slice(1).map(k => [k.at, k.at + (k.dur ?? 0.9)]);
+  }
+
+  function qaCamLoop(total) {
+    if (!S.camKeys.length) return 0;
+    const c0 = camera3DAt(0, true);
+    const c1 = camera3DAt(total, true);
+    const dp = Math.hypot(c1.pos[0] - c0.pos[0], c1.pos[1] - c0.pos[1], c1.pos[2] - c0.pos[2]);
+    const dl = Math.hypot(c1.look[0] - c0.look[0], c1.look[1] - c0.look[1], c1.look[2] - c0.look[2]);
+    return +(dp + dl).toFixed(3);
   }
 
   const api = {
@@ -714,8 +1055,11 @@ const D3 = (() => {
     studioLights,
     tex,
     make,
+    present,
     render,
+    renderThumb,
     qaCams,
+    qaCamLoop,
     seededRand,
   };
   return api;

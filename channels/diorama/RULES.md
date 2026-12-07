@@ -21,18 +21,18 @@ These rules are stricter than `AGENTS.md` and win over it.
   feedback (sparks, rubble bounce, dust puffs, rising heat vapor, subtle vibration). Never animate a state
   change without showing its physical cause, and never spoil a solution before the problem finishes.
 - **Editorial Diorama Kicker (top-left, 0–22% frame):** use `setHeadlines([])` and
-  `setChapters([{ at, eyebrow, title, tone, scrim }])` (starting at `at: 0`) with a subtle adaptive top gradient
-  scrim (`'dark'` default, `'light'` for bright studio scenes), mini segmented progress bar, phase-colored dot +
-  eyebrow, and a crisp 2–4 word phase headline with 1 `*starred*` accent pill (`tone: 'red'` problem/failure,
-  `'blue'` mechanism/solution, `'amber'` fact/scale/hook, `'green'` payoff/system). **Use 1 entry per phase
-  (3–5 entries total)** so the segmented progress bar and `01/0N` counter match the real chapter count (avoid
-  adding extra per-shot entries just to toggle `scrim`).
+  `setChapters([{ at, phase?, eyebrow, title, tone, scrim }])` (starting at `at: 0`) with a subtle adaptive top
+  gradient scrim (`'dark'` default, `'light'` for bright studio scenes), mini segmented progress bar,
+  phase-colored dot + eyebrow, and a crisp 2–4 word phase headline with 1 `*starred*` accent pill (`tone: 'red'`
+  problem/failure, `'blue'` mechanism/solution, `'amber'` fact/scale/hook, `'green'` payoff/system). Keep **3–5
+  logical phases**; if you toggle `scrim` mid-phase, share the same `phase` id (or identical `eyebrow` + `title`)
+  so the progress bar & `01/0N` counter stay accurate.
 - **Clean modern dark-UI HUD (`#131A2E`):** ticking hook counters (`hudCounter`), comparison bars (`hudBars`),
-  threshold line charts (`hudChart`), and projected 3D→2D callout pills (`hudTag` + `D3.project`). Never
-  overload one frame with more than 2 HUD widgets at once. Keep bottom HUD cards compact around `y 1540–1585`
-  (height ≤ 180 px, `x ≤ 960`) so they stay clear of active captions above (`y 1350–1380`) and Shorts UI on
-  the right/bottom. Always pass an explicit `y` to `cite()` (e.g., `1520` when no bottom HUD card is shown, or
-  `1690` below a card) because `cite()`'s default `y = 1395` overlaps active captions.
+  threshold line charts (`hudChart`), closing comment CTA pill (`hudCtaPill`), and projected 3D→2D callout
+  pills (`hudTag` + `D3.project`). Never overload one frame with more than 2 HUD widgets at once. Keep bottom
+  HUD cards compact around `y 1540–1585` (height ≤ 180 px, `x ≤ 960`) so they stay clear of active captions
+  above (`y 1350–1380`) and Shorts UI on the right/bottom. `cite()` defaults safely to `y = 1520` in `diorama`
+  (pass `y = 1690` when stacked below a bottom card).
 - **Signature 3D Character (Rare Functional Cameo in Video, Mandatory in AI Thumbnails):** the **green-headed
   Stickman** (`D3.make.stickman({ height, gear, armPose, face })`) with topic-appropriate attire is mandatory in
   Mode B AI thumbnails as a brand anchor; inside the video keep appearances **rare and functional (1–2 cameos
@@ -62,6 +62,6 @@ These rules are stricter than `AGENTS.md` and win over it.
 - **Dual-Mode Thumbnails:** support both **Mode A (`By Scene 3D`)** and **Mode B (`AI Ilustrasi`)** via
   `image-generator` (with external-prompt fallback if quota is exhausted) featuring the green-headed Stickman
   with optional topic attire; titles and arrows are always rendered crisply in SVG `#ui`.
-- **Reference implementation:** see `topics/rel-kereta-baja/` (full v3 production reference: `script.json`,
-  `plan.md`, `scenes.js`, `meta.md`) and `topics/demo-diorama/` (compact API showcase for `crowd`, `wireCube`,
-  `hudCounter`, `hudChart`).
+- **Skill & Reference implementation:** always follow `skills/diorama/SKILL.md` (dedicated 3D workflow, separate
+  from 2D skills). See `topics/demo-diorama/` (compact v3 blueprint using the Diorama 3D Kit) and
+  `topics/rel-kereta-baja/` (full multi-zone production example).

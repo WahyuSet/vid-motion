@@ -55,12 +55,12 @@ know why it is fine.
 
 Each task has a skill with the detailed steps. **Read the skill's `SKILL.md` before doing that task.**
 
-| task | skill | needs status | ends with status |
-|---|---|---|---|
-| find and propose ideas | `skills/cari-ide/SKILL.md` | — | `usulan` |
-| research + write the script | `skills/tulis-naskah/SKILL.md` | `disetujui` | `naskah` |
-| animate, render, metadata | `skills/buat-video/SKILL.md` | `naskah-ok` | `video` |
-| thumbnail | `skills/buat-thumbnail/SKILL.md` | a working `scenes.js` | — |
+| task | skill (2D channels) | skill (`diorama` 3D) | needs status | ends with status |
+|---|---|---|---|---|
+| find and propose ideas | `skills/cari-ide/SKILL.md` | `skills/diorama/SKILL.md` → `ide.md` | — | `usulan` |
+| research + write the script | `skills/tulis-naskah/SKILL.md` | `skills/diorama/SKILL.md` → `naskah.md` | `disetujui` | `naskah` |
+| animate, render, metadata | `skills/buat-video/SKILL.md` | `skills/diorama/SKILL.md` → `video-3d.md` | `naskah-ok` | `video` |
+| thumbnail | `skills/buat-thumbnail/SKILL.md` | `skills/diorama/SKILL.md` → `thumbnail.md` | a working `scenes.js` | — |
 
 Progress lives in **`ideas.md`**. The statuses `disetujui`, `naskah-ok`, `siap-upload` and `ditolak` are set
 **only by the human**: never move an idea past one of them yourself. In addition, inside `buat-video`,
@@ -199,27 +199,31 @@ Keep them 2–4 words; they repeat the key idea, not the subtitle.
 
 **Chapters / Kicker.** `setChapters([{at, icon: () => svg}], {at, end})`: a badge top-right that changes per chapter;
 during the recap window all earlier icons line up with a green check. Icons are drawn around (0,0), ~28 px.
-In `diorama` theme (or whenever items have `title`/`label`), `setChapters([{at, eyebrow, title, tone?, scrim?}, ...])`
+In `diorama` theme (or whenever items have `title`/`label`), `setChapters([{at, phase?, eyebrow, title, tone?, scrim?}, ...])`
 renders the **Editorial Diorama Kicker** top-left: subtle adaptive gradient scrim, mini segmented progress bar,
 phase-colored dot + eyebrow, and bold 2-part phase headline where `*word*` sits inside a phase-colored pill
-(`tone: 'red' | 'blue' | 'amber' | 'green'`, `scrim: 'dark' | 'light' | 'none'`). Use **1 entry per phase (3–5 total)**
-starting at `at: 0` (the progress bar segment count and `01/0N` index equal `list.length`).
+(`tone: 'red' | 'blue' | 'amber' | 'green'`, `scrim: 'dark' | 'light' | 'none'`). Start at `at: 0` with **3–5
+logical phases** (consecutive entries sharing `phase` or identical `eyebrow`+`title` stay 1 progress segment even
+when toggling `scrim`).
 
 ## 3D Diorama API (`style: "diorama"`, `engine/diorama3d.js`)
 
+For full 3D workflow instructions, read `skills/diorama/SKILL.md`.
 Define `async function setup3D(D3, D)` (build Three.js meshes/lights and call `D3.setCamera3D(...)`) and
 `function draw3D(t, D3)` (animate meshes deterministically from `t`), alongside `setup(D)` (with `setHeadlines([])`
 and `setChapters([...])`), `drawOverlay(t, cam)`, `cues(D)`, and `drawThumbnail()`.
-See `topics/rel-kereta-baja/scenes.js` (v3 production reference) and `topics/demo-diorama/scenes.js` (compact API demo).
+See `topics/demo-diorama/scenes.js` (compact v3 blueprint) and `topics/rel-kereta-baja/scenes.js` (full multi-zone example).
 
 | helper | purpose |
 |---|---|
 | `D3.studioLights(preset, opts)` | hemisphere + shadow-casting directional key + rim light (`'day' \| 'desert' \| 'studio' \| 'underground' \| 'night'`) |
-| `D3.setCamera3D([{pos, look, fov?, drift?}, {at, dur, pos, look, fov?, drift?, ease?}])` | 3D camera keyframes (linear XYZ interpolation; `ease`: `'inOutCubic'`, `'outCubic'`, `'whip'` or function; `drift` default `0.04`, set `drift: 0` for locked hold; use `dur: 0.001` for hard cut — never `dur: 0` which falls back to `0.9`) |
-| `D3.project(x, y, z)` | projects a 3D world point to 1080×1920 SVG `{x, y, z, visible}` for `hudTag` leader lines (`visible` checks depth only; keep target inside frame) |
-| `D3.tex.soil / bedrock / brick / water / glow` | deterministic offline procedural canvas textures (cached by args; `bedrock` returns `{map, bumpMap}`, others return a `THREE.CanvasTexture`) |
-| `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, signature 3D green-headed Stickman (`{height, gear: 'none'\|'proyek'\|'lab', armPose: 'point'\|'cheer'\|'idle', face: 'smile'\|'wow'\|'shock'}` with `g.userData = {headGroup, leftArm, rightArm}`), rising particles (`speed > 0`), low-poly terrain, glow sprites, optional `.glb` loader |
-| `hudCard`, `hudBar`, `hudBars`, `hudChart`, `hudCounter`, `hudTag`, `brandBadge`, `thumbBg`, `thumbArrow` | dark-navy (`#131A2E`) SVG HUD overlay & dual-mode thumbnail helpers in `engine/lib.js` |
+| `D3.setCamera3D([{pos, look, fov?, drift?}, {at, dur, pos?, look?, fov?, drift?, ease?, orbit?}])` | 3D camera keyframes (`dur: 0` = instant hard cut, `drift: 0` = locked hold, `ease: 'inOutCubic'\|'outCubic'\|'whip'`, `orbit: true\|{center?, angle?, radius?, y?, dir?}` = true circular arc) |
+| `D3.project(x, y, z)` | projects a 3D world point to 1080×1920 SVG `{x, y, z, inDepth, visible}` (`visible` checks both depth and viewport bounds) |
+| `D3.tex.soil / bedrock / brick / water / asphalt / concrete / metal / glow` | deterministic offline procedural canvas textures (`bedrock` returns `{map, bumpMap}`; pass `{clone: true}` before animating `.offset`) |
+| `D3.make.skyDome / sparks / dustPuffs / heatVapor / rubbleBurst / flowArrows` | 1-line Diorama 3D Kit builders (gradient sky + deterministic 2-layer mechanical FX via `.update(t)` / `.update(t, t0)`) |
+| `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, signature 3D green-headed Stickman (`{height, gear: 'none'\|'proyek'\|'lab', armPose: 'point'\|'cheer'\|'idle', face: 'smile'\|'wow'\|'shock'}` with `g.userData = {headGroup, leftArm, rightArm}`), rising/falling particles, low-poly terrain, glow sprites, optional `.glb` loader |
+| `D3.renderThumb(t, {pos?, look?, fov?})` | 1-line Mode A 3D thumbnail renderer (positions camera, calls `draw3D`, renders & flushes GPU) |
+| `hudCard`, `hudBar`, `hudBars`, `hudChart`, `hudCounter`, `hudTag`, `hudCtaPill`, `brandBadge`, `thumbBg`, `thumbTopScrim`, `thumbArrow` | dark-navy (`#131A2E`) SVG HUD overlay & dual-mode thumbnail helpers in `engine/lib.js` (`cite()` defaults safely to `y = 1520` in `diorama`) |
 
 **Sound effects** (`cues`): `pop`, `tick`, `thud`, `whoosh`, `ding`, `click`, `sparkle`, `zap`, `chirp`.
 Use `whoosh` on camera moves, `pop` on things appearing, `thud` on stamps, `ding` on conclusions.
@@ -327,7 +331,7 @@ Colours: use `C.*` (`ink`, `muted`, `yellow`, `accent`, `cool`, `leaf`, `line`, 
 
 - Progress bar (only with `"progress": true`) at the top (y ≈ 28, x 40–1040, 10 px).
 - **2D themes (`paper`, `newsprint`, `notebook`, `arsip`):** Headline ~y 280–480 (keep ≥ y 280). Chapter badge (950, 190). Captions centred at y 1500. `cite` at y 1395. Keep subject between y 550 and y 1400.
-- **3D `diorama` theme:** Editorial Kicker top-left (y 0–250), optional `brandBadge` top-right (948, 168). 3D subject safe zone `x 10–86%`, `y 26–72%` (`y 500–1380`). Active captions centred at `y 1350–1380`. Compact bottom HUD cards (`h ≤ 180`) around `y 1540–1585`. Always pass an explicit `y` to `cite()` (e.g., `1520` or `1690`) so it does not collide with active captions at `1380`.
+- **3D `diorama` theme:** Editorial Kicker top-left (y 0–250), optional `brandBadge` top-right (948, 168). 3D subject safe zone `x 10–86%`, `y 26–72%` (`y 500–1380`). Active captions centred at `y 1350–1380`. Compact bottom HUD cards (`h ≤ 180`) around `y 1540–1585`. `cite()` defaults safely to `y = 1520` in `diorama` (pass `y = 1690` below a bottom card).
 - Keep important elements clear of the right-side Shorts buttons (`x > 960, y 1000–1700`) and bottom Shorts UI (`y > 1600` for 2D; below compact HUD cards for `diorama`).
 - World strokes scale with zoom: at `z = 3` a 7-unit outline is 21 px. Draw close-up props a bit thinner.
 - Draw every frame from `t` only (no state, no `Math.random`): frames are rendered out of order by parallel workers.
