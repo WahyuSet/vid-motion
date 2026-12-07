@@ -1,0 +1,19 @@
+{
+  "channel": "diorama",
+  "style": "diorama",
+  "format": "deep",
+  "fps": 30,
+  "badge": "diorama\n3D",
+  "captions": {"words": 5, "mode": "active", "y": 1350},
+  "tail": 4.7,
+  "outro": "",
+  "scenes": [
+    {"vo": "Setiap hari ratusan ribu *liter* air disedot dari satu *sumur* tua ini.", "hold": 0.6},
+    {"vo": "Tapi anehnya, sumur ini tidak pernah *kering* meski dipakai terus-menerus.", "hold": 0.5},
+    {"vo": "Kalau kita turun ke bawah tanah, rahasianya ada di lapisan *batu lapuk* ini.", "hold": 0.6},
+    {"vo": "Air hujan meresap jauh melalui celah *batuan retak* dan terus mengisi ruang sumur.", "hold": 0.6},
+    {"vo": "Bayangkan volumenya setara *tangki* raksasa sepuluh kali sepuluh meter setiap hari.", "hold": 0.6},
+    {"vo": "Kuncinya bukan air tak terbatas, melainkan *keseimbangan* antara air masuk dan yang *disedot*.", "hold": 0.6},
+    {"vo": "Sensor modern memantau *batas* aman pompa supaya permukaan air tetap *stabil*.", "hold": 0.8}
+  ]
+}

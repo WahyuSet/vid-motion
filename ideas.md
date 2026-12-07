@@ -29,6 +29,8 @@ agent tidak pernah melewatinya sendiri.
 | gunung-kawi | sejarah | Gunung Kawi sering dikaitkan dengan pesugihan. Siapa yang dimakamkan di sana? | jejak | video | channel baru sejarah (tema arsip, tanpa maskot), diminta langsung lewat chat (lewat gerbang ide & naskah); 59.5s; pesugihan disebut netral (dibantah pengelola); tunggu ditonton → siap-upload |
 | gunung-kawi-v2 | sejarah | (versi 2 dari gunung-kawi, dengan foto arsip asli) | jejak | video | 2 foto berlisensi: Rijksmuseum CC0 (Gunung Kawi ±1900) dan Commons CC BY-SA 4.0 (Keraton Gunung Kawi 2014, kredit Javanesecode); lihat assets.md; 59.5s; pilih v1 atau v2 untuk diupload |
 | napoleon-jawa | sejarah | Napoleon tidak pernah ke Jawa, tapi jejaknya masih kamu lewati? | jejak | video | durasi 58.1s (3484 frame, 60 fps), suara Edge; tunggu ditonton → siap-upload |
+| rel-kereta-baja | diorama | Kenapa rel kereta pakai baja? | deep-diorama | video | v3 upgrade: narasi ringan 1 tarikan lisan + CTA komentar (14 baris, 91.1s, Edge TTS), gerak 3D 2-lapis Anti-Patung (rig uji lentur baja R260 aktif, percikan 3D, debu, uap panas, panah mengalir), 1x cameo Stickman proyek, thumbnail AI full-screen 9:16; check ok, menunggu ACC Visual Gate & full render v3 |
+| kenapa-ac-dingin | diorama | AC di kamarmu itu sebenarnya nggak pernah bikin dingin | deep-diorama | naskah-ok | diminta langsung lewat chat & plan disetujui (explainer 4 bab, 75-95s, thumbnail Mode A By Scene 3D); sedang membangun adegan 3D menuju Visual Gate |
 
 ## Usulan
 

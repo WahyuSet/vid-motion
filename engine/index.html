@@ -12,10 +12,12 @@
   @font-face { font-family: 'Courier Prime'; src: url('fonts/courier-prime/CourierPrime-Regular.ttf') format('truetype'); font-weight: 400; font-display: block; }
   @font-face { font-family: 'Courier Prime'; src: url('fonts/courier-prime/CourierPrime-Bold.ttf') format('truetype'); font-weight: 700; font-display: block; }
   html, body { margin: 0; background: #F5F2EC; overflow: hidden; }
-  svg { display: block; }
+  svg { display: block; position: relative; z-index: 1; }
+  #gl { position: fixed; inset: 0; width: 1080px; height: 1920px; display: none; pointer-events: none; z-index: 0; }
 </style>
 </head>
 <body>
+<canvas id="gl" width="1080" height="1920"></canvas>
 <svg id="v" width="1080" height="1920" viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg">
   <!-- static layers: set up once by init(), only #world and #ui are redrawn per frame -->
   <defs>
@@ -60,7 +62,9 @@
   <rect id="vig" width="1080" height="1920" fill="url(#vigG)" display="none"/>
   <g id="ui"></g>
 </svg>
+<script src="three.min.js"></script>
 <script src="lib.js"></script>
+<script src="diorama3d.js"></script>
 <script src="faces.js"></script>
 <script src="cicak.js"></script>
 <script src="tikus.js"></script>

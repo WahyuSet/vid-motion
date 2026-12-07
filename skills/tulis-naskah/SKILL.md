@@ -20,7 +20,17 @@ Output: `topics/<id>/sources.md`, `topics/<id>/script.json`, `topics/<id>/plan.m
 
 ## 2. Write the script (`topics/<id>/script.json`)
 
-Follow the schema in `AGENTS.md`: `"style": "paper"` and `"channel": "<channel>"`. One entry per beat, 9–11 entries, ~80–100 words total.
+Follow the schema in `AGENTS.md`: `"style": "paper"` (or `"style": "diorama"` for channel `diorama`) and `"channel": "<channel>"`.
+- **Standard Short (40–60 s):** 9–11 entries, ~80–100 words total (`cicaktahu`, `tikus`, `stickman`, `sejarah`).
+- **Deep Multi-Chapter Short (`"format": "deep"`, channel `diorama`):** target **75–95 s (12–16 entries, ~160–200 words)** for a single-mechanism explainer ("kenapa / cara kerja"), or **100–150 s (18–24 entries, ~220–290 words)** only for multi-layer mysteries spanning several distinct worlds. Use `"gap": 0.16` (tight 1-breath pacing, minimal `hold` 0–0.25 s only on big physical impacts). Organize into **3–5 phases** with short Editorial Kicker headlines (`eyebrow`, `title` 2–4 words with 1 `*starred*` highlight, `tone: 'amber' | 'red' | 'blue' | 'green'`).
+  - **Write 1 seamless oral story first (Causal Investigation Chain, NOT disconnected fact-slides):** every phase must grow directly out of the previous phase's question or failure (*e.g., 18-ton coin-sized contact → concrete shatters → ordinary iron snaps or dents → aluminum fatigues → high-carbon steel flexes & rebounds + bonus low friction + ballast system*), then split into lines. Read the full text aloud before splitting: if any transition sounds like changing a PowerPoint slide ("Keuntungan besar lainnya...", "Selanjutnya..."), rewrite it as a natural spoken link (`tapi`, `coba`, `nah`, `ternyata`, `makanya`).
+  - **VO for Ears, HUD for Eyes (Light Cognitive Load):** keep VO conversational with concrete everyday analogies; move standard codes, regulation numbers, and dense metallurgy/chemistry labels (`PM 60`, `EN 13674`, `R260`, `megapascal`, `proses Bessemer 1856`) into on-screen **HUD cards & `cite` pills** instead of reciting them all aloud.
+  - **Comment-Prompting Closing CTA (`diorama`):** end the last line with a warm, organic comment hook such as `"Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!"` right after the loop callback (avoid generic `"Jangan lupa like dan subscribe"`).
+  - **Mandatory 2-skill prose filter for `diorama`:** run BOTH **`/antislop-copywriting`** AND **`humanizer-indonesia` (register santai)** before finalizing:
+    - Zero calques and zero textbook connectors: replace `sehingga` → `jadi`, `sedangkan` → `sementara`/`tapi`, `memiliki` → `punya`, `melampaui` → `jauh di atas`, `merupakan`/`yaitu` → cut, `bertumpu pada` → `numpu di`, `menyalurkan` → `ngalirin`/`nyebar`.
+    - Vary spoken sentence length naturally (**4–12 words** per sentence; split heavy 18-word clauses).
+    - Zero em dashes (`—`), zero en dashes (`–`), zero ALL-CAPS emphasis, zero invented specifics.
+  - **Original voice:** keep `vid-motion`'s investigative curiosity voice — never copy another channel's catchphrases or roleplay templates.
 
 Story formula:
 1. **Hook (line 1, < 2 s):** the question or surprising claim of the whole video, said first, and visible from
@@ -95,15 +105,21 @@ Read the last three rows of the channel in `ideas.md` and their `script.json` be
 ## 3. Beat plan (`topics/<id>/plan.md`)
 
 A table, one row per script line: the visual (what is drawn, where the camera is), the headline (2–4 words),
-the chapter icon, Si Cicak's role (hook, verdict with stamp, ending wave, at least these three), sound cues.
+the chapter icon, mascot role (at least hook, verdict, ending for mascot channels), sound cues.
 Then a short "dunia" section: what the single continuous world contains and where things sit, so the camera
 can travel between them. Prefer one memorable visual analogy (like the water tanks in burung-listrik).
+
+**For `diorama` (3D), `plan.md` MUST include a `## Peta Aksi` (Show What You Say) table before coding:**
+`| Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak) | Kicker (eyebrow / title / tone) |`
+Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, memipih, menyebar*) must map to an
+actual visible 3D actuator/deformation triggered in the first 40% of its sentence AND paired with continuous
+secondary mechanical life (sparks, rubble bounce, dust, heat vapor, suspension bounce, marching arrows).
 
 ## 4. Check the length
 
 Create a minimal `topics/<id>/scenes.js` (see "Minimal paper topic" in AGENTS.md) and run
 `python build_video.py <id> preview`. This synthesizes the voice. Read `build/<id>/tts/scene*.json`:
-- Total length 40–60 s (sum of lines + 0.35 s gaps + holds + tail). Cut or add words to fit.
+- Total length 40–60 s for standard Shorts, or 60–155 s for `diorama` (`"format": "deep"`). Cut or add words to fit.
 - Every number and unusual word was read correctly (compare the `w` entries with your text).
 
 ## 5. Self-check, then stop
@@ -114,9 +130,9 @@ Create a minimal `topics/<id>/scenes.js` (see "Minimal paper topic" in AGENTS.md
 - [ ] no invented specifics; every source named (no "kata para ahli"); no hype words, filler, signposting or
       generic send-off; no em dashes, ALL-CAPS emphasis, emojis or quotes in `vo`
 - [ ] hook shape, closing shape and verdict words differ from the channel's last three videos
-- [ ] 40–60 s; 1–2 keywords per line
+- [ ] duration fits the channel format (40–60 s standard, or 60–155 s with 3–5 numbered chapters for `diorama`); 1–2 keywords per line
 - [ ] local reference somewhere; ending loops back to the opening picture
-- [ ] nothing from another channel's script copied
+- [ ] for `diorama`: written as 1 flowing oral story first, passed `/antislop-copywriting` + `humanizer-indonesia` (register santai), `"gap": 0.16`, and `plan.md` includes the `## Peta Aksi` Show-What-You-Say table
 
 Set the idea's status to `naskah` in `ideas.md`, then ask with `request_user_input`: show the script lines,
 the duration, and the source list, and ask for approval or changes. Only the human sets `naskah-ok`.
