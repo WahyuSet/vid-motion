@@ -247,17 +247,20 @@ def timeline(script, topic_dir):
         voice["provider"] = "file"
         tts.split_full([sc["vo"].replace("*", "") for sc in SCENES], voice, BUILD / "tts", topic_dir)
     channel = load_channel(script.get("channel", DEFAULT_CHANNEL))
+    is_diorama = script.get("style") == "diorama" or channel.get("theme") == "diorama"
+    gap = script.get("gap", 0.16 if is_diorama else GAP)
+    max_pause = script.get("pause", 0.22 if is_diorama else PAUSE)
     t = LEAD_IN
     clips = []
     for i, sc in enumerate(SCENES):
         audio, words = tts.voice_for(i, sc["vo"].replace("*", ""), voice, BUILD / "tts", topic_dir)
-        clip, words = decode(audio, words, script.get("pause", PAUSE))
+        clip, words = decode(audio, words, max_pause)
         sc["audio"] = t
-        sc["start"] = 0.0 if i == 0 else t - 0.25
+        sc["start"] = 0.0 if i == 0 else max(0.0, t - min(0.25, gap))
         sc["words"] = [{**w, "t": t + w["t"]} for w in words]
         clips.append((t, clip))
-        t += len(clip) / SR + GAP + sc.get("hold", 0)  # "hold": extra seconds for the picture to finish
-    outro = script.get("outro", channel.get("outro", OUTRO)) if script.get("style") == "paper" else ""
+        t += len(clip) / SR + gap + sc.get("hold", 0)  # "hold": extra seconds for the picture to finish
+    outro = script.get("outro", channel.get("outro", OUTRO)) if script.get("style") in ("paper", "diorama") else ""
     tail = script.get("tail", TAIL)
     total = clips[-1][0] + len(clips[-1][1]) / SR + (max(tail, OUTRO_TAIL) if outro else tail)
     for i, sc in enumerate(SCENES):
@@ -270,12 +273,15 @@ def timeline(script, topic_dir):
         "channel": channel["id"],
         "theme": script.get("theme", channel.get("theme", "paper")),
         "watermark": script.get("watermark", channel.get("watermark", "")),
+        "badge": script.get("badge", channel.get("badge", "")),
+        "format": script.get("format", channel.get("format", "short")),
         "total": total,
         "progress": script.get("progress", False),
         "outro": outro,
         "fps": script.get("fps", FPS),
         "captionSize": cap.get("size"),
         "captionMode": cap.get("mode"),
+        "captionY": cap.get("y"),
         "scenes": [{k: sc.get(k, False) for k in ("vo", "start", "end", "audio", "cont", "words")} for sc in SCENES],
         "captions": [c for sc in SCENES for c in caption_chunks(
             sc, cap.get("words", CAPTION_WORDS), cap.get("line", CAPTION_LINE))],
@@ -288,6 +294,7 @@ MOODS = {  # per theme: tempo, root note (MIDI) and a four-chord loop (semitones
     "paper": dict(bpm=100, root=60, chords=[(0, 4, 7), (7, 11, 14), (9, 12, 16), (5, 9, 12)], hats=True),
     "newsprint": dict(bpm=86, root=57, chords=[(0, 3, 7), (-4, 0, 3), (3, 7, 10), (-2, 2, 5)], hats=False),
     "notebook": dict(bpm=104, root=62, chords=[(0, 4, 7), (9, 12, 16), (5, 9, 12), (7, 11, 14)], hats=True),
+    "diorama": dict(bpm=94, root=58, chords=[(0, 3, 7), (5, 8, 12), (3, 7, 10), (7, 10, 14)], hats=True),
 }
 
 
@@ -342,8 +349,8 @@ def music_bed(total, theme):
 
 
 def music_track(script, data, topic_dir, total):
-    """script.json "music": true (default for paper style), false, or a path to your own track (looped)."""
-    choice = script.get("music", data["style"] == "paper")
+    """script.json "music": true (default for paper/diorama style), false, or a path to your own track (looped)."""
+    choice = script.get("music", data["style"] in ("paper", "diorama"))
     if not choice:
         return None
     if choice is True:
@@ -433,11 +440,15 @@ def loudnorm_filter(wav, target=-14):
 def check_report(data, qa):
     """Retention warnings worked out from the timeline alone (no frames are rendered)."""
     warn, total, heads = [], data["total"], qa["heads"]
-    if not 40 <= total <= 60:
-        warn.append(f"length {total:.1f} s: aim for 40-60 s")
-    if not heads or heads[0][0] > 0.5:
+    deep = data.get("format") == "deep" or data.get("theme") == "diorama"
+    lo, hi = (45, 165) if deep else (40, 60)
+    if not lo <= total <= hi:
+        warn.append(f"length {total:.1f} s: aim for {lo}-{hi} s")
+    if (not qa.get("is3d") and (not heads or heads[0][0] > 0.5)) or (heads and heads[0][0] > 0.5):
         first = f"{heads[0][0]:.1f} s" if heads else "never"
         warn.append(f"hook: first headline at {first}; show the question from frame 0 (headline + big subject)")
+    if total > 75 and len(qa.get("chapters", [])) < 3:
+        warn.append(f"chapters: {len(qa.get('chapters', []))} chapter(s) for a {total:.0f} s Short; add 3-5 numbered chapters to hold retention")
     scenes = data["scenes"]
     for i, sc in enumerate(scenes):
         ws = sc["words"]
@@ -482,7 +493,7 @@ def launch_browser(p):
     """Edge on Windows (always installed there); Playwright's bundled Chromium elsewhere.
     Override with BROWSER_CHANNEL=chromium|msedge|chrome."""
     channel = os.environ.get("BROWSER_CHANNEL") or ("msedge" if sys.platform == "win32" else "chromium")
-    args = ["--disable-dev-shm-usage"]  # small /dev/shm in Docker and some VPS images
+    args = ["--disable-dev-shm-usage", "--enable-webgl", "--ignore-gpu-blocklist"]  # WebGL + small /dev/shm in Docker/VPS
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         args.append("--no-sandbox")  # Chromium refuses to sandbox when running as root
     if channel == "chromium":
@@ -497,15 +508,20 @@ def open_page(p, topic_dir, data):
     page.add_script_tag(path=str(topic_dir / "scenes.js"))
     if not page.evaluate("d => init(d)", data):
         raise SystemExit("fonts did not load (check engine/fonts/)")
+    is3d = page.evaluate("() => mode3D()")
     # DevTools capture in "fast" PNG mode: lossless and about twice as quick as page.screenshot
     cdp = page.context.new_cdp_session(page)
     page._cdp = cdp
 
     def shot(t):
-        # renderAt only mutates innerHTML: the screenshot must wait until Chromium has
-        # painted, otherwise capture races the paint and previous-frame pixels leak in
-        page.evaluate("t => renderAt(t)", t)
-        page.wait_for_timeout(100)
+        # renderAt only mutates innerHTML/canvas: wait until Chromium has painted,
+        # otherwise capture races the paint and previous-frame pixels leak in
+        if is3d:
+            page.evaluate("async t => { renderAt(t); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }", t)
+            page.wait_for_timeout(20)
+        else:
+            page.evaluate("t => renderAt(t)", t)
+            page.wait_for_timeout(100)
         return shot_page(page)
     return browser, page, shot
 
@@ -584,6 +600,17 @@ def main():
     OUT = ROOT / "output" / f"{topic}.mp4"
     OUT.parent.mkdir(exist_ok=True)
     data, clips = timeline(script, topic_dir)
+    if "thumb" in args[1:]:
+        # Optional AI-illustrated thumbnail background (script.json "thumbnail": {"bg": "..."} or topics/<id>/thumb-bg.*)
+        tb_cfg = script.get("thumbnail") if isinstance(script.get("thumbnail"), dict) else {}
+        cand = ([topic_dir / tb_cfg["bg"]] if tb_cfg.get("bg") else []) + [
+            topic_dir / f"thumb-bg.{ext}" for ext in ("png", "jpg", "jpeg", "webp")
+        ]
+        bg_path = next((p for p in cand if p.exists()), None)
+        if bg_path:
+            mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp"}.get(
+                bg_path.suffix.lstrip(".").lower(), "image/png")
+            data["thumbBgData"] = f"data:{mime};base64," + base64.b64encode(bg_path.read_bytes()).decode("ascii")
     total = data["total"]
     n_frames = int(round(total * data["fps"]))
 
@@ -597,7 +624,8 @@ def main():
             return
 
         if "thumb" in args[1:]:
-            page.evaluate("renderThumbnail()")
+            page.evaluate("async () => { await renderThumbnail(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }")
+            page.wait_for_timeout(40)
             png = shot_page(page)
             thumb = ROOT / "output" / f"{topic}-thumbnail.jpg"
             # JPEG keeps it under YouTube's 2 MB thumbnail limit; the PNG is kept for editing

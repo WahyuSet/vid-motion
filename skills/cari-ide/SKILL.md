@@ -1,6 +1,6 @@
 ---
 name: cari-ide
-description: Find and propose new video ideas for one of the Shorts channels (cicaktahu, tikus, stickman), research them lightly, score them, and add them to ideas.md for human approval. Use when asked to find, suggest or brainstorm video topics.
+description: Find and propose new video ideas for one of the Shorts channels (cicaktahu, tikus, stickman, sejarah, diorama), research them lightly, score them, and add them to ideas.md for human approval. Use when asked to find, suggest or brainstorm video topics.
 ---
 
 # cari-ide — propose new video ideas
@@ -33,7 +33,8 @@ Use `web_search` / `web_fetch`. Good wells:
 Drop a candidate if any is true:
 - You cannot find **two independent credible sources** (or one authoritative primary source: a peer-reviewed paper,
   WHO / Kemenkes / CDC, a university, an encyclopedia entry with references) that agree.
-- It needs real people, brands, logos, photos, or a precise map (the engine draws simple illustrated shapes).
+- For `diorama`: prioritize topics with a strong **spatial or physical mechanism** (underground cutaways, scale comparisons, architectural/engineering cross-sections, flow/pressure/balance systems) and a concrete number or peer-reviewed/institutional study that sustains 3–5 chapters (60–155 s).
+- It needs real people's faces, copyrighted brands/logos, or unlicensed photos (simple 3D silhouettes, architectural miniatures, cutaways, and diagrams are fine for `diorama`).
 - It is outside the channel's scope, breaks its `RULES.md`, touches religion or ethnicity (SARA) or tragedies
   of real people, or would need personal medical/financial/legal advice.
 - The honest answer is "it depends" with no clear, explainable core.

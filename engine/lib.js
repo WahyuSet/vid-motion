@@ -21,6 +21,7 @@ const E = {
   outCubic: x => 1 - Math.pow(1 - x, 3),
   inCubic: x => x * x * x,
   inOutCubic: x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2,
+  whip: x => x < 0.5 ? 16 * Math.pow(x, 5) : 1 - Math.pow(-2 * x + 2, 5) / 2,
   outBack: x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
   outElastic: x => x <= 0 ? 0 : x >= 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI / 3)) + 1,
 };
@@ -202,6 +203,12 @@ const THEMES = {
     palette: { bg: '#F4ECDA', ink: '#2A1F16', muted: '#6B5844', line: '#D8C8A6', yellow: '#E2B04A', accent: '#8C2B1F', cool: '#2E4A5C', leaf: '#4F6B3A' },
     head: { mode: 'news', font: 'Playfair Display', weight: 800, strip: '#F7EFDC' }, cap: { mode: 'bar', font: 'Courier Prime', weight: 700, size: 50 },
     uiFont: 'Courier Prime', card: '#FAF3E2', stamp: 'seal', badge: 'square' },
+  // diorama = 3D Three.js diorama + clean modern dark-UI HUD explainer (no paper grain)
+  diorama: { texture: 'none', glow: false, vignette: false, fx: 'hud',
+    grade: { sat: 1.04, contrast: 1.03 },
+    palette: { bg: '#111827', ink: '#131A2E', muted: '#94A3B8', line: '#2A3654', yellow: '#F5B83D', accent: '#F26B2E', cool: '#3AA0E8', leaf: '#2EC486' },
+    head: { mode: 'outline' }, cap: { mode: 'active', font: 'Nunito', weight: 900, size: 68 },
+    uiFont: 'Nunito', card: '#131A2E', stamp: 'label', badge: 'tracker' },
 };
 // font for small interface text (cite, cards, stickers, handle) in the soft themes: Oswald unless the theme names one
 const uiFont = () => TH.uiFont || 'Oswald';
@@ -399,6 +406,107 @@ function headlines(t) {
 // list: [{at, icon: (size) => svg}], recap: {at, end}
 function setChapters(list, recap = null) { CHAP = { list, recap }; }
 function chapterBadges(t) {
+  if (!CHAP.list || !CHAP.list.length) return '';
+  // Editorial Diorama Kicker (diorama / multi-chapter style: [{at, eyebrow?, title?, label?, tone?, scrim?}, ...])
+  if (TH.badge === 'tracker' || CHAP.list.some(c => c.label || c.title)) {
+    const n = CHAP.list.length;
+    let idx = -1;
+    for (let i = 0; i < n; i++) if (t >= CHAP.list[i].at) idx = i;
+    if (idx < 0) return '';
+    const cur = CHAP.list[idx];
+    const nextAt = idx + 1 < n ? CHAP.list[idx + 1].at : (D.outroAt || D.total);
+    const segProg = clamp((t - cur.at) / Math.max(0.2, nextAt - cur.at));
+    const opts = CHAP.recap && typeof CHAP.recap === 'object' && !('at' in CHAP.recap) ? CHAP.recap : {};
+
+    const TONES = {
+      red: { bg: '#E5484D', fg: '#FFFFFF' },
+      blue: { bg: '#2D8CFF', fg: '#FFFFFF' },
+      amber: { bg: '#F5B83D', fg: '#131A2E' },
+      green: { bg: '#22B573', fg: '#FFFFFF' },
+    };
+    const tone = TONES[cur.tone || opts.tone || 'amber'] || TONES.amber;
+    const scrimMode = cur.scrim || opts.scrim || 'dark';
+    const light = scrimMode === 'light';
+
+    const titleRaw = cur.title || cur.label || `Bab ${idx + 1}`;
+    const eyebrowRaw = cur.eyebrow || opts.topic || `BAB ${idx + 1}`;
+    const idxTag = `${String(idx + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`;
+    const eyebrow = `${idxTag} · ${eyebrowRaw.toUpperCase()}`;
+
+    // Calm persistence: only animate entry when the kicker title actually changes
+    let firstSame = idx;
+    while (firstSame > 0 && (CHAP.list[firstSame - 1].title || CHAP.list[firstSame - 1].label) === titleRaw) firstSame--;
+    const animT0 = CHAP.list[firstSame].at;
+    const pIn = P(t, animT0, 0.28, E.outCubic);
+    const dyIn = (1 - pIn) * 16;
+
+    const x0 = 56;
+    let s = '';
+
+    // 1. Subtle adaptive top gradient scrim so kicker stays crisp over any 3D brightness
+    if (scrimMode !== 'none') {
+      const sid = uid('kscr');
+      const scCol = light ? '#F4F1E8' : '#0F172A';
+      const scOp = light ? 0.86 : 0.58;
+      s += `<defs><linearGradient id="${sid}" x1="0" y1="0" x2="0" y2="1">` +
+        `<stop offset="0" stop-color="${scCol}" stop-opacity="${scOp}"/>` +
+        `<stop offset="0.62" stop-color="${scCol}" stop-opacity="${f(scOp * 0.55)}"/>` +
+        `<stop offset="1" stop-color="${scCol}" stop-opacity="0"/>` +
+        `</linearGradient></defs><rect x="0" y="0" width="1080" height="330" fill="url(#${sid})"/>`;
+    }
+
+    // 2. Mini segmented progress bar across chapters
+    const barW = 248, barGap = 7, segW = (barW - barGap * (n - 1)) / n, barY = 92;
+    const trackFill = light ? 'rgba(19,26,46,0.18)' : 'rgba(255,255,255,0.24)';
+    for (let i = 0; i < n; i++) {
+      const sx = x0 + i * (segW + barGap);
+      s += `<rect x="${f(sx)}" y="${barY}" width="${f(segW)}" height="7" rx="3.5" fill="${trackFill}"/>`;
+      const fillFrac = i < idx ? 1 : i === idx ? segProg : 0;
+      if (fillFrac > 0.01) {
+        s += `<rect x="${f(sx)}" y="${barY}" width="${f(Math.max(7, segW * fillFrac))}" height="7" rx="3.5" fill="${tone.bg}"/>`;
+      }
+    }
+
+    // 3. Phase dot + tracked uppercase eyebrow
+    const eyeY = 132;
+    const eyeCol = light ? '#334155' : '#E2E8F0';
+    let body = `<circle cx="${x0 + 7}" cy="${eyeY}" r="6.5" fill="${tone.bg}"/>` +
+      `<text x="${x0 + 24}" y="${eyeY + 1}" font-family="${FONT}" font-weight="800" font-size="24" fill="${eyeCol}" text-anchor="start" dominant-baseline="central" letter-spacing="1.6">${esc(eyebrow)}</text>`;
+
+    // 4. Bold 2-part Kicker Headline (auto-fits maxW=780 so top-right badge stays clear)
+    let size = 56;
+    const maxW = 780;
+    const parts = titleRaw.split(/(\*[^*]+\*)/).filter(Boolean).map(p => ({
+      s: p.startsWith('*') ? p.slice(1, -1) : p,
+      hi: p.startsWith('*'),
+    }));
+    const totalWFor = sz => parts.reduce((acc, pt) => acc + measure(pt.s, sz, 900, FONT) + (pt.hi ? sz * 0.62 : 0), 0);
+    const rawW = totalWFor(size);
+    if (rawW > maxW) size *= maxW / rawW;
+
+    const headY = 196;
+    let cx = x0;
+    parts.forEach(pt => {
+      const pw = measure(pt.s, size, 900, FONT);
+      if (pt.hi) {
+        const padX = size * 0.28, padY = size * 0.14;
+        const boxW = pw + padX * 2, boxH = size + padY * 2;
+        body += `<rect x="${f(cx + 3)}" y="${f(headY - boxH / 2 + 5)}" width="${f(boxW)}" height="${f(boxH)}" rx="${f(size * 0.24)}" fill="#000" opacity="0.24"/>` +
+          `<rect x="${f(cx)}" y="${f(headY - boxH / 2)}" width="${f(boxW)}" height="${f(boxH)}" rx="${f(size * 0.24)}" fill="${tone.bg}"/>` +
+          `<text x="${f(cx + padX)}" y="${f(headY + 2)}" font-family="${FONT}" font-weight="900" font-size="${f(size)}" fill="${tone.fg}" text-anchor="start" dominant-baseline="central" style="white-space:pre">${esc(pt.s)}</text>`;
+        cx += boxW + size * 0.08;
+      } else {
+        const fill = light ? '#131A2E' : '#FFFFFF';
+        const strokeCol = light ? '#FFFFFF' : '#131A2E';
+        const strokeW = light ? size * 0.12 : size * 0.15;
+        body += `<text x="${f(cx)}" y="${f(headY + 2)}" font-family="${FONT}" font-weight="900" font-size="${f(size)}" fill="${fill}" stroke="${strokeCol}" stroke-width="${f(strokeW)}" stroke-linejoin="round" paint-order="stroke" text-anchor="start" dominant-baseline="central" style="white-space:pre">${esc(pt.s)}</text>`;
+        cx += pw;
+      }
+    });
+
+    s += `<g opacity="${f(pIn)}" transform="translate(0 ${f(dyIn)})">${body}</g>`;
+    return s;
+  }
   const frame = fill => TH.badge === 'square' ? `<rect x="-44" y="-44" width="88" height="88" rx="12" fill="${fill}" ${stroke(5)}/>`
     : TH.badge === 'sketch' ? `<circle r="46" fill="${fill}" ${stroke(4)}/><circle cx="2" cy="1" r="44" fill="none" ${stroke(1.6)} opacity="0.5"/>`
     : `<circle r="46" fill="${fill}" ${stroke(6)}/>`;
@@ -423,7 +531,9 @@ function chapterBadges(t) {
 function smallCaptions(t) {
   const ch = D.captions.find(c => t >= c.start && t < c.end);
   if (!ch) return '';
-  if (D.captionMode === 'pill') return pillCaptions(t, ch);
+  const mode = D.captionMode || TH.cap.mode;
+  if (mode === 'pill') return pillCaptions(t, ch);
+  if (mode === 'active') return activeCaptions(t, ch);
   const p = P(t, ch.start, 0.18);
   const cap = TH.cap, bar = cap.mode === 'bar';
   const size = ch.renderSize || cap.size;
@@ -503,6 +613,49 @@ function pillCaptions(t, ch) {
     s += `<text x="${f(o.x)}" y="${f(o.y + 2)}" font-family="${cap.font}" font-weight="${cap.weight}" font-size="${f(size)}" fill="${fill}" text-anchor="middle" dominant-baseline="central"${spoken ? '' : ' opacity="0.55"'}>${esc(o.wd.w)}</text>`;
   });
   return `<g opacity="${f(p)}" transform="translate(0 ${f((1 - p) * 24)})">${s}</g>`;
+}
+
+// script.json "captions": {"mode": "active"} (default in diorama theme): bold white text with crisp dark
+// outline/shadow, and a solid warm-yellow rounded pill sliding behind the active spoken word with dark text.
+function activeCaptions(t, ch) {
+  const cap = TH.cap, size = ch.renderSize || cap.size, gapW = size * 0.32, padX = size * 0.24, padY = size * 0.14;
+  const lines = ch.wrappedLines || ch.lines;
+  const lh = size * 1.32, y0 = (D.captionY || 1380) - (lines.length - 1) * lh / 2;
+  const p = P(t, ch.start, 0.16);
+  const words = [];
+  lines.forEach((line, li) => {
+    const widths = line.map(x => measure(x.w, size, cap.weight, cap.font));
+    const lw = widths.reduce((a, b) => a + b, 0) + gapW * (line.length - 1), y = y0 + li * lh;
+    let x = 540 - lw / 2;
+    line.forEach((wd, wi) => { words.push({ wd, x: x + widths[wi] / 2, w: widths[wi], y, li }); x += widths[wi] + gapW; });
+  });
+  const k = words.findIndex(o => t >= o.wd.t - 0.05 && t < (o.wd.next || ch.end));
+  let s = '', q = 1;
+  if (k >= 0) {
+    const cur = words[k], prev = words[k - 1];
+    q = P(t, cur.wd.t - 0.05, 0.11);
+    const from = prev && prev.li === cur.li ? prev : null;
+    const bx = from ? lerp(from.x, cur.x, q) : cur.x;
+    const bw = (from ? lerp(from.w, cur.w, q) : cur.w) + 2 * padX;
+    const bh = size + 2 * padY;
+    const bs = from ? 1 : 0.72 + 0.28 * E.outBack(q);
+    s += G(T(bx, cur.y, bs), 1,
+      `<rect x="${f(-bw / 2 + 4)}" y="${f(-bh / 2 + 6)}" width="${f(bw)}" height="${f(bh)}" rx="${f(size * 0.22)}" fill="#000" opacity="0.26"/>` +
+      `<rect x="${f(-bw / 2)}" y="${f(-bh / 2)}" width="${f(bw)}" height="${f(bh)}" rx="${f(size * 0.22)}" fill="${C.yellow}"/>`);
+  }
+  words.forEach((o, i) => {
+    const isAct = i === k && q > 0.45;
+    const spoken = t >= o.wd.t - 0.05;
+    if (isAct) {
+      s += `<text x="${f(o.x)}" y="${f(o.y + 2)}" font-family="${cap.font}" font-weight="${cap.weight}" font-size="${f(size)}" fill="#131A2E" text-anchor="middle" dominant-baseline="central">${esc(o.wd.w)}</text>`;
+    } else {
+      const fill = o.wd.kw && spoken ? C.yellow : '#FFFFFF';
+      const op = spoken ? 1 : 0.85;
+      s += `<text x="${f(o.x)}" y="${f(o.y + 6)}" font-family="${cap.font}" font-weight="${cap.weight}" font-size="${f(size)}" fill="#000" opacity="${f(0.38 * op)}" stroke="#000" stroke-width="${f(size * 0.18)}" stroke-linejoin="round" text-anchor="middle" dominant-baseline="central">${esc(o.wd.w)}</text>` +
+        `<text x="${f(o.x)}" y="${f(o.y + 2)}" font-family="${cap.font}" font-weight="${cap.weight}" font-size="${f(size)}" fill="${fill}" stroke="#131A2E" stroke-width="${f(size * 0.16)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" dominant-baseline="central" opacity="${f(op)}">${esc(o.wd.w)}</text>`;
+    }
+  });
+  return `<g opacity="${f(p)}" transform="translate(0 ${f((1 - p) * 18)})">${s}</g>`;
 }
 
 // progress bar at the top of the screen (y ≈ 28, x 40–1040, 10 px); off unless script.json has "progress": true
@@ -605,6 +758,11 @@ function stamp(label, t, ts, x, y, col = C.accent, rot = -8, size = 130) {
 function cite(text, t, t0, t1, y = 1395) {
   const o = P(t, t0, 0.3) * (1 - P(t, t1, 0.3));
   if (o <= 0) return '';
+  if (TH.fx === 'hud') {
+    const w = measure(text, 24, 700, FONT) + 34;
+    return G('', o * 0.9, `<rect x="${f(540 - w / 2)}" y="${y - 20}" width="${f(w)}" height="40" rx="14" fill="#131A2E" fill-opacity="0.72" stroke="#2D3B5E" stroke-width="1.5"/>` +
+      txt(text, 540, y + 1, 24, '#CBD5E1', 700));
+  }
   if (TH.cap.mode === 'bar') {
     const w = measure(text, 26, 500, uiFont()) + 44;
     return G('', o, `<rect x="${f(540 - w / 2)}" y="${y - 22}" width="${f(w)}" height="44" fill="#fff" opacity="0.92"/>` +
@@ -1060,11 +1218,174 @@ function vol(d, fill, { depth = 14, w = STROKE, shine = true, rot = 0 } = {}) {
     `<path d="${d}" fill="none" ${stroke(TH.fx === 'doodle' ? w * 0.7 : w)}/>`;
 }
 
+// ---------- Paket E: Modern Dark-UI HUD widgets (diorama / modern explainer) ----------
+
+function fmtNumID(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+// hudCard(t, t0, x, y, w, h, inner, opts): dark-navy translucent rounded card centred on (x, y)
+function hudCard(t, t0, x, y, w, h, inner, { tOut = Infinity, r = 24, bg = '#131A2E', border = '#2D3B5E', opacity = 0.94 } = {}) {
+  if (t < t0 || t > tOut + 0.3) return '';
+  const p = pop(t, t0, 0.38), out = P(t, tOut, 0.25, E.inCubic);
+  const L = -w / 2, Tp = -h / 2;
+  const box =
+    `<rect x="${f(L + 5)}" y="${f(Tp + 10)}" width="${f(w)}" height="${f(h)}" rx="${r}" fill="#000" opacity="0.32"/>` +
+    `<rect x="${f(L)}" y="${f(Tp)}" width="${f(w)}" height="${f(h)}" rx="${r}" fill="${bg}" fill-opacity="${opacity}" stroke="${border}" stroke-width="2.5"/>`;
+  return G(T(x, y, p.s * (1 - 0.08 * out)), p.o * (1 - out), box + G(T(L, Tp), 1, inner));
+}
+
+// hudBar(x, y, w, label, value, opts): single dark-UI progress bar drawn from (x, y) inside a hudCard
+function hudBar(x, y, w, label, value, { col = C.cool, sub = '', subCol = null, h = 24 } = {}) {
+  const p = clamp(value);
+  return txt(label, x, y + 16, 28, '#FFFFFF', 800, 'start') +
+    (sub ? txt(sub, x + w, y + 16, 26, subCol || col, 800, 'end') : '') +
+    `<rect x="${f(x)}" y="${f(y + 42)}" width="${f(w)}" height="${h}" rx="${f(h / 2)}" fill="#26324D"/>` +
+    (p > 0.01 ? `<rect x="${f(x)}" y="${f(y + 42)}" width="${f(Math.max(h, w * p))}" height="${h}" rx="${f(h / 2)}" fill="${col}"/>` : '');
+}
+
+// hudBars(t, t0, x, y, w, items, opts): side-by-side comparison bar cards (like "Aliran masuk" vs "Disedot")
+function hudBars(t, t0, x, y, w, items, { tOut = Infinity, gap = 18, h = 112 } = {}) {
+  if (t < t0 || t > tOut + 0.3) return '';
+  const n = items.length, cw = (w - gap * (n - 1)) / n, x0 = x - w / 2;
+  let s = '';
+  items.forEach((it, i) => {
+    const cx = x0 + i * (cw + gap) + cw / 2;
+    const inner = hudBar(24, 20, cw - 48, it.label, it.p, { col: it.col || C.cool, sub: it.sub || '', subCol: it.subCol });
+    s += hudCard(t, t0 + i * 0.08, cx, y, cw, h, inner, { tOut, r: 22 });
+  });
+  return s;
+}
+
+// hudChart(t, t0, x, y, w, h, values, opts): mini dark-UI time-series chart with optional red threshold line
+function hudChart(t, t0, x, y, w, h, values, { title = '', tOut = Infinity, dur = 1.0, col = C.cool, limit = null, limitLabel = 'batas' } = {}) {
+  if (t < t0 || t > tOut + 0.3 || !values.length) return '';
+  const p = P(t, t0 + 0.15, dur, E.outCubic);
+  const padL = 28, padR = 28, padT = title ? 56 : 26, padB = 26;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const rawMax = Math.max(...values, limit ?? -Infinity);
+  const rawMin = Math.min(...values, limit ?? Infinity);
+  const pad = Math.max(0.05, (rawMax - rawMin) * 0.22);
+  const maxV = rawMax + pad;
+  const minV = Math.max(0, rawMin - pad);
+  const span = Math.max(1e-6, maxV - minV);
+  const ptX = i => padL + (i / Math.max(1, values.length - 1)) * pw;
+  const ptY = v => padT + ph * (1 - (v - minV) / span);
+
+  let inner = '';
+  if (title) inner += txt(title, padL, 28, 26, '#CBD5E1', 800, 'start');
+  // subtle horizontal grid
+  for (let k = 0; k <= 3; k++) {
+    const gy = padT + (ph * k) / 3;
+    inner += `<line x1="${padL}" y1="${f(gy)}" x2="${f(padL + pw)}" y2="${f(gy)}" stroke="#26324D" stroke-width="1.5"/>`;
+  }
+  if (limit != null) {
+    const ly = ptY(limit);
+    inner += `<line x1="${padL}" y1="${f(ly)}" x2="${f(padL + pw)}" y2="${f(ly)}" stroke="#EF4444" stroke-width="3" stroke-dasharray="10 8"/>` +
+      txt(limitLabel, padL + pw - 4, ly - 16, 22, '#F87171', 800, 'end');
+  }
+  const shown = Math.max(1, Math.floor(p * (values.length - 1)) + 1);
+  const pts = [];
+  for (let i = 0; i < shown; i++) pts.push([ptX(i), ptY(values[i])]);
+  if (shown < values.length && p < 1) {
+    const frac = p * (values.length - 1) - (shown - 1);
+    const lx = lerp(ptX(shown - 1), ptX(shown), frac);
+    const ly = lerp(ptY(values[shown - 1]), ptY(values[shown]), frac);
+    pts.push([lx, ly]);
+  }
+  if (pts.length > 1) {
+    const d = 'M' + pts.map(q => `${f(q[0])},${f(q[1])}`).join(' L');
+    const areaD = `${d} L${f(pts[pts.length - 1][0])},${f(padT + ph)} L${f(pts[0][0])},${f(padT + ph)} Z`;
+    const cid = uid('hc');
+    inner += `<defs>${lg(cid, [col, '#131A2E'])}</defs>` +
+      `<path d="${areaD}" fill="url(#${cid})" opacity="0.28"/>` +
+      `<path d="${d}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const last = pts[pts.length - 1];
+    inner += `<circle cx="${f(last[0])}" cy="${f(last[1])}" r="8" fill="#FFFFFF" stroke="${col}" stroke-width="4"/>`;
+  }
+  return hudCard(t, t0, x, y, w, h, inner, { tOut, r: 22 });
+}
+
+// hudCounter(t, t0, x, y, to, opts): big bold yellow ticking counter (e.g. "915.300 L")
+function hudCounter(t, t0, x, y, to, { from = 0, dur = 1.4, suffix = '', prefix = '', size = 94, col = C.yellow, tOut = Infinity, label = '' } = {}) {
+  if (t < t0 || t > tOut + 0.3) return '';
+  const p = pop(t, t0, 0.38), out = P(t, tOut, 0.25, E.inCubic);
+  const val = lerp(from, to, P(t, t0, dur, E.outCubic));
+  const text = `${prefix}${fmtNumID(val)}${suffix}`;
+  let s = `<text x="0" y="8" font-family="${FONT}" font-weight="900" font-size="${f(size)}" fill="#000" opacity="0.34" stroke="#000" stroke-width="${f(size * 0.16)}" stroke-linejoin="round" text-anchor="middle" dominant-baseline="central">${esc(text)}</text>` +
+    `<text x="0" y="0" font-family="${FONT}" font-weight="900" font-size="${f(size)}" fill="${col}" stroke="#131A2E" stroke-width="${f(size * 0.15)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${esc(text)}</text>`;
+  if (label) {
+    const lw = measure(label, 30, 800, FONT) + 40;
+    s += `<rect x="${f(-lw / 2)}" y="${f(size * 0.62)}" width="${f(lw)}" height="46" rx="23" fill="#131A2E" fill-opacity="0.88" stroke="#2D3B5E" stroke-width="2"/>` +
+      txt(label, 0, size * 0.62 + 23, 28, '#FFFFFF', 800);
+  }
+  return G(T(x, y, p.s * (1 - 0.1 * out)), p.o * (1 - out), s);
+}
+
+// hudTag(label, t, t0, x, y, opts): sleek rounded callout pill with optional leader line to a 3D projected target
+function hudTag(label, t, t0, x, y, { tOut = Infinity, target = null, bg = '#131A2E', col = '#FFFFFF', dotCol = C.yellow, size = 30 } = {}) {
+  if (t < t0 || t > tOut + 0.3) return '';
+  const p = pop(t, t0, 0.32), out = P(t, tOut, 0.22, E.inCubic);
+  const op = p.o * (1 - out);
+  const w = measure(label, size, 800, FONT) + 48, h = size * 1.85;
+  let line = '';
+  if (target && target.visible !== false) {
+    const tx = target.x ?? target[0], ty = target.y ?? target[1];
+    line = `<line x1="${f(x)}" y1="${f(y)}" x2="${f(tx)}" y2="${f(ty)}" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="${f(0.88 * op)}"/>` +
+      `<circle cx="${f(tx)}" cy="${f(ty)}" r="9" fill="${dotCol}" stroke="#131A2E" stroke-width="3" opacity="${f(op)}"/>`;
+  }
+  const box =
+    `<rect x="${f(-w / 2 + 3)}" y="${f(-h / 2 + 5)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="#000" opacity="0.28"/>` +
+    `<rect x="${f(-w / 2)}" y="${f(-h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${bg}" fill-opacity="0.92" stroke="#2D3B5E" stroke-width="2"/>` +
+    txt(label, 0, 2, size, col, 800);
+  return line + G(T(x, y, p.s * (1 - 0.08 * out)), op, box);
+}
+
+// brandBadge(text, opts): circular brand badge at top-right (inside safe zone)
+function brandBadge(text, { x = 948, y = 168, r = 68, fill = C.accent, col = '#131A2E' } = {}) {
+  if (!text) return '';
+  const lines = text.split('\n');
+  const fs = lines.length > 1 ? 30 : 34;
+  const lh = fs * 1.02, y0 = -(lines.length - 1) * lh / 2;
+  let inner = `<circle cx="4" cy="7" r="${r}" fill="#000" opacity="0.26"/><circle r="${r}" fill="${fill}"/>`;
+  lines.forEach((l, i) => { inner += txt(l, 0, y0 + i * lh + 2, fs, col, 900); });
+  return G(T(x, y), 1, inner);
+}
+
+// thumbBg(src): full-bleed 1080x1920 image layer for AI-illustrated thumbnails (hides #gl WebGL canvas)
+function thumbBg(src = null) {
+  const href = src || (D && D.thumbBgData) || '';
+  if (!href) return '';
+  const gl = document.getElementById('gl');
+  if (gl) gl.style.display = 'none';
+  return `<image href="${href}" x="0" y="0" width="1080" height="1920" preserveAspectRatio="xMidYMid slice"/>`;
+}
+
+// thumbArrow(x1, y1, x2, y2, opts): crisp curved SVG arrow with dark outline + white halo for thumbnails
+function thumbArrow(x1, y1, x2, y2, { col = '#F25C2A', bend = -110, strokeW = 16 } = {}) {
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const dx = x2 - x1, dy = y2 - y1, len = Math.max(1, Math.hypot(dx, dy));
+  const nx = -dy / len, ny = dx / len;
+  const cx = mx + nx * bend, cy = my + ny * bend;
+  const ang = Math.atan2(y2 - cy, x2 - cx);
+  const hs = strokeW * 2.4;
+  const p1x = x2 - hs * Math.cos(ang - 0.55), p1y = y2 - hs * Math.sin(ang - 0.55);
+  const p2x = x2 - hs * Math.cos(ang + 0.55), p2y = y2 - hs * Math.sin(ang + 0.55);
+  const dShaft = `M${f(x1)},${f(y1)} Q${f(cx)},${f(cy)} ${f(x2 - Math.cos(ang) * strokeW * 0.8)},${f(y2 - Math.sin(ang) * strokeW * 0.8)}`;
+  const dHead = `M${f(x2)},${f(y2)} L${f(p1x)},${f(p1y)} L${f(p2x)},${f(p2y)} Z`;
+  return `<path d="${dShaft}" fill="none" stroke="#FFFFFF" stroke-width="${strokeW + 14}" stroke-linecap="round"/>` +
+    `<path d="${dHead}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round"/>` +
+    `<path d="${dShaft}" fill="none" stroke="#131A2E" stroke-width="${strokeW + 6}" stroke-linecap="round"/>` +
+    `<path d="${dHead}" fill="${col}" stroke="#131A2E" stroke-width="6" stroke-linejoin="round"/>` +
+    `<path d="${dShaft}" fill="none" stroke="${col}" stroke-width="${strokeW}" stroke-linecap="round"/>`;
+}
+
 // ---------- frame ----------
 let D = null;
 const TRANS = 0.45;
 const HEAD_FONT = 'Lilita One';
 const worldMode = () => typeof drawWorld === 'function';
+const mode3D = () => typeof setup3D === 'function';
 
 function stage(i, t) {
   return scenes[i].draw(t, D.scenes[i]);
@@ -1101,8 +1422,38 @@ function panelFrame(t) {
 }
 
 function renderAt(t) {
-  let world, ui = '';
-  if (worldMode()) {
+  let world = '', ui = '';
+  if (mode3D()) {
+    IMPACTS = []; FLASHES = []; VOL_N = 0; UID_N = 0;
+    // Render 3D scene first so D3.project() matches the exact camera for drawOverlay()
+    const cam = D3.camera3DAt(t);
+    D3.render(t);
+    const worldInner = worldMode() ? drawWorld(t, cam) : '';
+    const overlayInner = typeof drawOverlay === 'function' ? drawOverlay(t, cam) : '';
+    const headSvg = headlines(t);
+
+    let shakeX = 0, shakeY = 0, flashOp = 0;
+    for (const imp of IMPACTS) {
+      const u = t - imp.ts;
+      if (u >= 0 && u < 0.45) {
+        const decay = Math.exp(-8 * u), k = imp.k;
+        shakeX += 0.14 * k * decay * Math.sin(u * 50);
+        shakeY += 0.14 * k * decay * Math.cos(u * 37);
+      }
+      if (u >= 0 && u < 0.12) flashOp = Math.max(flashOp, 0.35 * imp.k * (1 - u / 0.12));
+    }
+    if (Math.abs(shakeX) > 0.001 || Math.abs(shakeY) > 0.001) {
+      D3.render(t, { x: shakeX, y: shakeY, z: 0 });
+    }
+    document.getElementById('world').removeAttribute('filter');
+    world = worldInner;
+    if (flashOp > 0.005) ui += `<rect width="1080" height="1920" fill="#fff" opacity="${f(flashOp)}"/>`;
+    ui += overlayInner + headSvg + chapterBadges(t) + smallCaptions(t) + progressBar(t) + outroCard(t);
+    if (D.badge) ui += brandBadge(D.badge);
+    else if (D.watermark) {
+      ui += `<text x="980" y="160" font-family="${FONT}" font-weight="800" font-size="30" fill="#FFFFFF" text-anchor="end" dominant-baseline="central" stroke="#131A2E" stroke-width="7" paint-order="stroke" opacity="0.82">${esc(D.watermark)}</text>`;
+    }
+  } else if (worldMode()) {
     const cam = cameraAt(t);
     const prevCam = cameraAt(Math.max(0, t - 1 / 30));
     const dx = (cam.x - prevCam.x) * cam.z;
@@ -1161,13 +1512,26 @@ function renderAt(t) {
 
 // a topic's drawThumbnail() returns the 1080x1920 picture: a string, or {world, ui} where ui sits
 // above the paper texture and vignette (use it for titles so they stay crisp)
-function renderThumbnail() {
+async function renderThumbnail() {
   if (typeof drawThumbnail !== 'function') throw new Error('this topic has no drawThumbnail()');
   VOL_N = 0; UID_N = 0;
   document.getElementById('v').style.filter = '';
-  const r = drawThumbnail();
-  document.getElementById('world').innerHTML = typeof r === 'string' ? r : r.world;
+  const gl = document.getElementById('gl');
+  if (gl && mode3D()) gl.style.display = 'block';
+  const r = await drawThumbnail();
+  document.getElementById('world').innerHTML = typeof r === 'string' ? r : (r.world || '');
   document.getElementById('ui').innerHTML = typeof r === 'string' ? '' : r.ui || '';
+  // Wait for any embedded <image> (e.g. AI thumbnail background) to decode before screenshot
+  const imgs = [...document.querySelectorAll('#v image')];
+  if (imgs.length) {
+    await Promise.all(imgs.map(el => new Promise(res => {
+      const href = el.getAttribute('href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+      if (!href) return res();
+      const im = new Image();
+      im.onload = im.onerror = () => res();
+      im.src = href;
+    })));
+  }
 }
 
 // set the palette, background and page texture of a theme (THEMES) on the static layers
@@ -1175,10 +1539,16 @@ function applyTheme(name, w, h) {
   if (!THEMES[name]) throw new Error(`unknown theme "${name}" (${Object.keys(THEMES).join(', ')})`);
   TH = THEMES[name];
   Object.assign(C, PAPER, TH.palette || {});
-  document.getElementById('bg').setAttribute('fill', C.bg);
-  document.getElementById('tex').setAttribute('href', paperTexture(w, h, 7, TH.texture));
+  const is3d = mode3D();
+  document.getElementById('bg').setAttribute('fill', is3d ? 'none' : C.bg);
   const show = (id, on) => on ? document.getElementById(id).removeAttribute('display') : document.getElementById(id).setAttribute('display', 'none');
-  show('tex', true); show('glow', TH.glow); show('vig', TH.vignette);
+  if (TH.texture && TH.texture !== 'none') {
+    document.getElementById('tex').setAttribute('href', paperTexture(w, h, 7, TH.texture));
+    show('tex', true);
+  } else {
+    show('tex', false);
+  }
+  show('glow', TH.glow); show('vig', TH.vignette);
 
   const grade = TH.grade || { sat: 1, contrast: 1 };
   const satVal = grade.sat;
@@ -1196,7 +1566,7 @@ function applyTheme(name, w, h) {
 
 async function init(data) {
   D = data;
-  if (!worldMode() && scenes.length !== D.scenes.length) throw new Error(`scenes.js has ${scenes.length} scenes, script has ${D.scenes.length}`);
+  if (!worldMode() && !mode3D() && scenes.length !== D.scenes.length) throw new Error(`scenes.js has ${scenes.length} scenes, script has ${D.scenes.length}`);
   D.scenes.forEach(S => {
     S.at = (word, delta = 0) => {
       const key = word.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1210,7 +1580,7 @@ async function init(data) {
     .map(q => document.fonts.load(q)));
   await document.fonts.ready;
   const fontsOk = faces.every(list => list.length > 0);
-  if (D.style === 'paper') applyTheme(D.theme || 'paper', 1080, 1920);
+  if (D.style === 'paper' || mode3D()) applyTheme(D.theme || (mode3D() ? 'diorama' : 'paper'), 1080, 1920);
 
   const cap = TH.cap;
   const baseSize = D.captionSize || cap.size;
@@ -1247,13 +1617,18 @@ async function init(data) {
   const lastWords = D.scenes[D.scenes.length - 1].words;
   D.outroAt = lastWords.length ? lastWords[lastWords.length - 1].t + lastWords[lastWords.length - 1].d + 0.25 : D.total;
   if (typeof setup === 'function') setup(D);
+  if (mode3D()) {
+    D3.init(1080, 1920);
+    await setup3D(D3, D);
+  }
   return fontsOk;
 }
 
 // timeline facts for `build_video.py <topic> check`
 function qaInfo() {
-  return { heads: HEADS.map(h => [h.at, h.outAt]), cams: CAM.slice(1).map(k => [k.at, k.at + (k.dur || 0.8)]),
-    chapters: CHAP.list.map(c => c.at), outroAt: D.outroAt || D.total };
+  const cams = mode3D() ? D3.qaCams() : CAM.slice(1).map(k => [k.at, k.at + (k.dur || 0.8)]);
+  return { heads: HEADS.map(h => [h.at, h.outAt]), cams,
+    chapters: CHAP.list.map(c => c.at), outroAt: D.outroAt || D.total, is3d: mode3D() };
 }
 
 // warm paper palette used by world-mode topics (style: "paper")
@@ -1263,7 +1638,7 @@ const PAPER = {
 };
 
 function getCues() {
-  if (worldMode()) return (typeof cues === 'function' ? cues(D) : []).concat(D.outro ? [[D.outroAt, 'sparkle']] : []);
+  if (worldMode() || mode3D()) return (typeof cues === 'function' ? cues(D) : []).concat(D.outro ? [[D.outroAt, 'sparkle']] : []);
   const out = [];
   D.scenes.forEach((S, i) => {
     if (i > 0 && !S.cont) out.push([S.start, 'whoosh']);

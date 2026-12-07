@@ -18,6 +18,7 @@ under the rules in `channels/sejarah/RULES.md`; see `topics/gunung-kawi-v2` (`ph
 | `tikus` — name not chosen yet | Si Tikus (`tikus`, editorial cartoon) | `newsprint`: newspaper grey, condensed titles on white strips with a red edge, navy lower-third captions, red label stamps | politics, government, personal finance, economy, investment education |
 | `stickman` — name not chosen yet | Stickman (`stickman`, doodle) | `notebook`: ruled page with a red margin, handwritten titles and captions, highlighter, circled-word stamps | health, the human body, education |
 | `sejarah` — name not chosen yet | **none**: realistic props carry the picture (gradients, soft blurred shadows, highlights) | `arsip`: aged archive paper with stains and folds, sepia grade, Playfair Display titles on paper strips, Courier Prime typewriter captions, oxblood seal stamps | Indonesian history: places, names, people, traditions |
+| `diorama` — name not chosen yet | **optional**: 3D green-headed Stickman (`D3.make.stickman`) + Three.js stylized diorama | `diorama`: clean 3D WebGL canvas (no paper grain), Editorial Diorama Kicker (top scrim + segmented progress + phase-colored accent pill), white outlined captions with active-word yellow pill, dark-navy HUD cards/charts/counters | science, geography, engineering, how things work, deep explainers (45–155 s) |
 
 Each `channels/<id>/` holds `channel.json` (name, handle, tagline, mascot, theme, topics, watermark) and
 **`RULES.md`: that channel's scope and content rules, which are stricter than this file and win over it**
@@ -56,8 +57,11 @@ Each task has a skill with the detailed steps. **Read the skill's `SKILL.md` bef
 | thumbnail | `skills/buat-thumbnail/SKILL.md` | a working `scenes.js` | — |
 
 Progress lives in **`ideas.md`**. The statuses `disetujui`, `naskah-ok`, `siap-upload` and `ditolak` are set
-**only by the human**: never move an idea past one of them yourself. Ask with `request_user_input`, or in an
-unattended run stop and report. Each task touches only its own topic folder plus `ideas.md`.
+**only by the human**: never move an idea past one of them yourself. In addition, inside `buat-video`,
+**Visual Gate approval is mandatory before full MP4 render**: after `preview` + `check` pass, stop, show
+`build/<id>/preview.png`, and wait for the human to confirm the visual gate matches before running a full
+render. Ask with `request_user_input`, or in an unattended run stop and report. Each task touches only its
+own topic folder plus `ideas.md`.
 
 Per topic, the files are: `topics/<id>/sources.md` (claim → source), `script.json`, `plan.md` (beat plan),
 `scenes.js`, `meta.md` (title, description, hashtags); `voice/` only for own recordings.
@@ -73,9 +77,10 @@ Per topic, the files are: `topics/<id>/sources.md` (claim → source), `script.j
    and get word timings in `build/<topic>/tts/scene*.json`. Every visual beat is anchored to a spoken word.
 4. **Write `topics/<topic>/scenes.js`** in paper style (API below). Copy patterns from
    `topics/burung-listrik/scenes.js`, the reference implementation.
-5. **Check stills** at every important moment (`preview a,b,c`): headline handoffs, stamps, reveals,
-   first frame, last frame. Look at the images. Fix overlaps, empty frames, unreadable text.
-6. **Full render**, then **thumbnail**.
+5. **Check stills & Visual Gate approval** at every important moment (`preview a,b,c`): headline handoffs,
+   stamps, reveals, first frame, last frame. Look at the images, fix overlaps/empty frames/unreadable text,
+   then **stop and ask the human to approve `build/<topic>/preview.png` before full render**.
+6. **Full render** (only after Visual Gate approval), then **thumbnail**.
 7. **Deliver**: `output/<topic>.mp4`, `output/<topic>-thumbnail.jpg`, and `topics/<topic>/meta.md`.
 
 ## Content rules
@@ -100,8 +105,10 @@ Per topic, the files are: `topics/<id>/sources.md` (claim → source), `script.j
 ```
 build_video.py      pipeline: voice -> timeline -> captions -> sound effects -> parallel frame capture -> mp4
 tts.py              voice providers (edge, azure, elevenlabs, file) + Whisper alignment
-engine/index.html   page with static layers (#world, paper texture, glow, vignette, #ui) and bundled fonts
-engine/lib.js       drawing helpers, camera, headlines, captions, chapters, stamp, cite, panel style
+engine/index.html   page with static layers (#gl WebGL canvas, #world, paper texture, glow, vignette, #ui) and bundled fonts
+engine/three.min.js offline Three.js r170 bundle (THREE, GLTFLoader, RoomEnvironment) for 3D diorama topics
+engine/diorama3d.js 3D camera keyframes, studio lighting/shadows, procedural textures, crowd/cutaway/terrain builders, 3D->2D projection
+engine/lib.js       drawing helpers, camera, headlines, captions (incl. active-word), chapters, HUD widgets, stamp, cite, panel style
 engine/faces.js     expressions and props shared by all mascots
 engine/cicak.js     Si Cicak (this channel); engine/tikus.js, engine/stickman.js (other channels)
 engine/props.js     prop library: plants, surfaces and everyday objects with volume, in every theme
@@ -136,10 +143,14 @@ need it, and re-check old topics with `preview` afterwards.
   the tail is at least 2.4 s.
 - `voice`: see `tts.py`. Default is fine. `TTS_PROVIDER` / `TTS_VOICE` env vars override it.
 - `channel`: `cicaktahu` (default), `tikus` or `stickman`; it sets the theme, mascot and watermark.
-- `captions`: `"words": 5` recommended. `"size": N` overrides theme caption size. `"line"` is mostly irrelevant now that captions re-wrap automatically in JS.
-  `"mode": "pill"` puts every caption line on a dark pill with a yellow box sliding behind the spoken word
-  (spoken keywords turn yellow). Use it when the picture behind the captions is busy (circuits, maps, crowds);
-  leave it out to keep the channel's own caption look.
+- `captions`: `"words": 5` recommended. `"size": N` overrides theme caption size. `"y": N` overrides vertical position (default 1500; `active` mode defaults to 1380).
+  `"mode": "pill"` puts every caption line on a dark pill with a yellow box sliding behind the spoken word.
+  `"mode": "active"` (default for `diorama` theme) draws bold white outlined text with a solid warm-yellow rounded pill sliding behind the spoken word.
+- `gap`: silence between lines in seconds (default `0.35`, or `0.16` automatically in `diorama` mode for 1-breath oral pacing).
+- `format`: `"short"` (default, 40–60 s) or `"deep"` (45–165 s, multi-chapter Shorts for `diorama`).
+- `thumbnail`: optional `{"bg": "thumb-bg.png"}` for AI-illustrated full-bleed thumbnails (auto-detected if `topics/<id>/thumb-bg.png|jpg|webp` exists).
+- `badge`: optional circular brand badge top-right (e.g. `"biar\ntahu"`), from `channel.json` or `script.json`.
+- `style`: `"paper"` (2D SVG world), `"diorama"` (Three.js 3D world + SVG HUD overlay), or `"panel"` (legacy).
 - `progress`: `true` shows a progress bar at the top (off by default).
 - `fps`: 60 by default (smoother motion); 30 renders twice as fast.
 - `music`: a quiet, original music bed made by the pipeline (pad, bass, plucked arpeggio; mood per theme) runs
@@ -179,8 +190,27 @@ For the loop, make the last key go back to the first view, starting at about `D.
 `*word*` is yellow, `\n` breaks lines, shrinks to 780 px wide, default `y` 360. Overlaps are resolved for you.
 Keep them 2–4 words; they repeat the key idea, not the subtitle.
 
-**Chapters.** `setChapters([{at, icon: () => svg}], {at, end})`: a badge top-right that changes per chapter;
+**Chapters / Kicker.** `setChapters([{at, icon: () => svg}], {at, end})`: a badge top-right that changes per chapter;
 during the recap window all earlier icons line up with a green check. Icons are drawn around (0,0), ~28 px.
+In `diorama` theme (or whenever items have `title`/`label`), `setChapters([{at, eyebrow, title, tone?, scrim?}, ...])`
+renders the **Editorial Diorama Kicker** top-left: subtle adaptive gradient scrim, mini segmented progress bar,
+phase-colored dot + eyebrow, and bold 2-part phase headline where `*word*` sits inside a phase-colored pill
+(`tone: 'red' | 'blue' | 'amber' | 'green'`, `scrim: 'dark' | 'light' | 'none'`).
+
+## 3D Diorama API (`style: "diorama"`, `engine/diorama3d.js`)
+
+Define `async function setup3D(D3, D)` (build Three.js meshes/lights and call `D3.setCamera3D(...)`) and
+`function draw3D(t, D3)` (animate meshes deterministically from `t`), alongside `setup(D)`, `drawOverlay(t, cam)`,
+`cues(D)`, and `drawThumbnail()`. See `topics/demo-diorama/scenes.js` as the reference implementation.
+
+| helper | purpose |
+|---|---|
+| `D3.studioLights(preset, opts)` | hemisphere + shadow-casting directional key + rim light (`'day' \| 'desert' \| 'studio' \| 'underground' \| 'night'`) |
+| `D3.setCamera3D([{pos, look, fov?, drift?}, {at, dur, pos, look, fov?, ease?}])` | 3D camera keyframes with smooth easing (`inOutCubic`, `outCubic`, `whip`) and gentle breathing drift |
+| `D3.project(x, y, z)` | projects a 3D world point to 1080×1920 SVG `{x, y, visible}` for `hudTag` leader lines |
+| `D3.tex.soil / bedrock / brick / water / glow` | deterministic offline procedural canvas textures (bedrock returns `{map, bumpMap}`) |
+| `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, signature 3D green-headed Stickman (`{height, gear: 'none'\|'proyek'\|'lab', armPose, face}`), bubbles/dust, low-poly terrain, glow sprites, optional `.glb` loader |
+| `hudCard`, `hudBar`, `hudBars`, `hudChart`, `hudCounter`, `hudTag`, `brandBadge`, `thumbBg`, `thumbArrow` | dark-navy (`#131A2E`) SVG HUD overlay & dual-mode thumbnail helpers in `engine/lib.js` |
 
 **Sound effects** (`cues`): `pop`, `tick`, `thud`, `whoosh`, `ding`, `click`, `sparkle`, `zap`, `chirp`.
 Use `whoosh` on camera moves, `pop` on things appearing, `thud` on stamps, `ding` on conclusions.

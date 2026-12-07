@@ -1,0 +1,28 @@
+{
+  "channel": "diorama",
+  "style": "diorama",
+  "format": "deep",
+  "fps": 30,
+  "gap": 0.16,
+  "pause": 0.22,
+  "thumbnail": {"bg": "thumb-bg.jpg"},
+  "captions": {"words": 5, "mode": "active", "y": 1360},
+  "tail": 1.6,
+  "outro": "",
+  "scenes": [
+    {"vo": "Satu roda kereta belasan ton itu ternyata cuma napak di rel sekecil *uang koin*."},
+    {"vo": "Bayangin beban sampai *18 ton* numpuk terus di satu titik sempit itu.", "hold": 0.2},
+    {"vo": "Coba aja relnya diganti *beton*. Baru kelindas roda baja, permukaannya langsung *pecah* berantakan.", "hold": 0.25},
+    {"vo": "Pakai *besi biasa* juga serba salah. Terlalu keras gampang *patah* mendadak.", "hold": 0.2},
+    {"vo": "Giliran dibikin lebih lunak, kepalanya malah cepat *penyok* tiap dilindas berulang.", "hold": 0.2},
+    {"vo": "Gimana kalau *aluminium* yang ringan? Tetap gugur, soalnya getaran kereta bikin retak halusnya terus *menjalar* sampai putus.", "hold": 0.25},
+    {"vo": "Nah, di sinilah *baja* menang telak. Sedikit campuran karbon bikin relnya *keras* di luar, tapi masih mau sedikit *melentur*."},
+    {"vo": "Jadi pas dihantam beban berat, rel baja nggak patah dan bisa *membal* balik utuh.", "hold": 0.2},
+    {"vo": "Satu meter rel standar Indonesia aja beratnya tembus *54 kilogram* buat nahan hantaman itu tiap hari.", "hold": 0.2},
+    {"vo": "Bonus gedenya kerasa waktu roda *baja* ketemu rel *baja*."},
+    {"vo": "Keduanya nyaris nggak gepeng pas gelinding, beda jauh sama ban *karet* yang terus memipih dan buang panas."},
+    {"vo": "Hambatannya jadi sampai *sepuluh kali* lebih kecil, jadi satu lokomotif kuat narik puluhan gerbong lebih *hemat*.", "hold": 0.2},
+    {"vo": "Di bawahnya, beban disebar ke *bantalan beton* lalu diredam hamparan *batu balas*.", "hold": 0.25},
+    {"vo": "Makanya kereta bisa melaju tenang di atas titik sekecil *koin*. Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!", "hold": 0.25}
+  ]
+}
