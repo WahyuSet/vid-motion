@@ -33,7 +33,7 @@ Use `web_search` / `web_fetch`. Good wells:
 Drop a candidate if any is true:
 - You cannot find **two independent credible sources** (or one authoritative primary source: a peer-reviewed paper,
   WHO / Kemenkes / CDC, a university, an encyclopedia entry with references) that agree.
-- For `diorama`: prioritize topics with a strong **spatial or physical mechanism** (underground cutaways, scale comparisons, architectural/engineering cross-sections, flow/pressure/balance systems) and a concrete number or peer-reviewed/institutional study that sustains 3–5 chapters (60–155 s).
+- For `diorama`: prioritize topics with a strong **spatial or physical mechanism** (underground cutaways, scale comparisons, architectural/engineering cross-sections, flow/pressure/balance systems) and a concrete number or peer-reviewed/institutional study that sustains **3–5 chapters (45–150 s; default 75–95 s for "kenapa / cara kerja")**.
 - It needs real people's faces, copyrighted brands/logos, or unlicensed photos (simple 3D silhouettes, architectural miniatures, cutaways, and diagrams are fine for `diorama`).
 - It is outside the channel's scope, breaks its `RULES.md`, touches religion or ethnicity (SARA) or tragedies
   of real people, or would need personal medical/financial/legal advice.
