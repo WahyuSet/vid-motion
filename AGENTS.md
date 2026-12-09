@@ -222,12 +222,14 @@ See `topics/demo-diorama/scenes.js` (compact v3 blueprint) and `topics/rel-keret
 
 | helper | purpose |
 |---|---|
+| `D3.stage(name)` / `D3.setStages([...])` | Stage-Cut 3D scene groups at `(0,0,0)` with `'cut'` or `'slide'` (`axis`, `dist`, `blur <= 10`) transitions |
 | `D3.studioLights(preset, opts)` | hemisphere + shadow-casting directional key + rim light (`'day' \| 'desert' \| 'studio' \| 'underground' \| 'night'`) |
 | `D3.setCamera3D([{pos, look, fov?, drift?}, {at, dur, pos?, look?, fov?, drift?, ease?, orbit?}])` | 3D camera keyframes (`dur: 0` = instant hard cut, `drift: 0` = locked hold, `ease: 'inOutCubic'\|'outCubic'\|'whip'`, `orbit: true\|{center?, angle?, radius?, y?, dir?}` = true circular arc) |
 | `D3.project(x, y, z)` | projects a 3D world point to 1080×1920 SVG `{x, y, z, inDepth, visible}` (`visible` checks both depth and viewport bounds) |
 | `D3.tex.soil / bedrock / brick / water / asphalt / concrete / metal / glow` | deterministic offline procedural canvas textures (`bedrock` returns `{map, bumpMap}`; pass `{clone: true}` before animating `.offset`) |
-| `D3.make.skyDome / sparks / dustPuffs / heatVapor / rubbleBurst / flowArrows` | 1-line Diorama 3D Kit builders (gradient sky + deterministic 2-layer mechanical FX via `.update(t)` / `.update(t, t0)`) |
-| `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, signature 3D green-headed Stickman (`{height, gear: 'none'\|'proyek'\|'lab', armPose: 'point'\|'cheer'\|'idle', face: 'smile'\|'wow'\|'shock'}` with `g.userData = {headGroup, leftArm, rightArm}`), rising/falling particles, low-poly terrain, glow sprites, optional `.glb` loader |
+| `D3.make.skyDome / flowAlong / diegeticSign / sparks / dustPuffs / heatVapor / rubbleBurst / flowArrows` | Stage-Cut 3D Kit builders (sky dome, curved 3D pipe/stream flow, world signboards, deterministic 2-layer FX via `.update(t)` / `.update(t, t0)`) |
+| `D3.anim.lift / spin / sway / flicker` | deterministic stage animators (wall/cover interior lift, continuous spin, sway, status light pulse) |
+| `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, optional green-headed Stickman cameo (`{height, gear: 'none'\|'proyek'\|'lab', armPose: 'point'\|'cheer'\|'idle', face: 'smile'\|'wow'\|'shock'}`), rising/falling particles, low-poly terrain, glow sprites, optional `.glb` loader |
 | `D3.renderThumb(t, {pos?, look?, fov?})` | 1-line Mode A 3D thumbnail renderer (positions camera, calls `draw3D`, renders & flushes GPU) |
 | `hudCard`, `hudBar`, `hudBars`, `hudChart`, `hudCounter`, `hudTag`, `hudCtaPill`, `brandBadge`, `thumbBg`, `thumbTopScrim`, `thumbArrow` | dark-navy (`#131A2E`) SVG HUD overlay & dual-mode thumbnail helpers in `engine/lib.js` (`cite()` defaults safely to `y = 1520` in `diorama`) |
 

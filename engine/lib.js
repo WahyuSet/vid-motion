@@ -1563,7 +1563,13 @@ function renderAt(t) {
   const invFilter = FLASHES.length ? 'invert(1) hue-rotate(180deg)' : '';
   document.getElementById('v').style.filter = invFilter;
   const glEl = document.getElementById('gl');
-  if (glEl) glEl.style.filter = mode3D() ? invFilter : '';
+  if (glEl) {
+    const glFilters = [];
+    const sBlur = mode3D() && D3.stageBlur ? D3.stageBlur() : 0;
+    if (sBlur > 0.05) glFilters.push(`blur(${f(sBlur)}px)`);
+    if (invFilter) glFilters.push(invFilter);
+    glEl.style.filter = mode3D() ? glFilters.join(' ') : '';
+  }
 }
 
 // a topic's drawThumbnail() returns the 1080x1920 picture: a string, or {world, ui} where ui sits

@@ -14,20 +14,22 @@ Output: `topics/<id>/scenes.js`, `output/<id>.mp4`, `topics/<id>/meta.md`, statu
 
 Everything must be **100% deterministic from `t` only** (use `D3.seededRand(seed)` / `rnd(i)`, never `Math.random` or mutable frame state). Anchor every beat to spoken words via `D.scenes[i].at(word)`.
 
-### Pass 1 — 3D World, Lighting, Stickman Cameo & Camera (`setup3D(D3, D)`)
+### Pass 1 — Stage-Cut 3D Worlds, Lighting & Camera (`setup3D(D3, D)`)
 - Call `D3.studioLights(preset, { bg, shadowSpan })` and add `D3.make.skyDome(...)` + full 3-layer set (FG / MG / BG — zero empty void backgrounds).
+- **Stage-Cut Architecture (preferred for multi-location/multi-scale topics):** build each location as its own `const P1 = D3.stage('name')` centered cleanly at `(0, 0, 0)` instead of scattering zones far across `x = 0, 46, 96`. Switch stages via `D3.setStages([{ at: 0, stage: P1 }, { at: ..., stage: P2, transition: 'slide', axis: 'x' }, ...])` using `'cut'` for routine changes and `'slide'` (blur ≤ 10 px) for true location/scale jumps. Keep one continuous stage whenever the camera physically travels through connected space (e.g. surface → cutaway below).
+- **No Miniature Wide Shots:** frame the hero 3D mechanism so it fills ~35–65% of the safe vertical frame (`y 500–1380`). Never pull the camera so far out that the subject becomes thumb-sized with 60% empty floor.
 - Apply offline procedural textures (`D3.tex.soil`, `bedrock` → `{ map, bumpMap }`, `brick`, `water`, `asphalt`, `concrete`, `metal`; pass `{ clone: true }` on any texture whose `.offset` you animate).
-- Place green-headed Stickman (`D3.make.stickman({ height, gear, armPose, face })`) **sparingly (1–2 functional scale cameos max)**; animate gently via `g.userData.{headGroup, leftArm, rightArm}` in `draw3D`. Never force Stickman into the ending.
-- Choreograph `D3.setCamera3D([...])` with **4+ contrasting angles** (3/4 hero, side cutaway, high-angle, macro close-up, low-angle) and **3+ motion styles**:
+- **Stickman cameo is optional & low-priority** (0–1× scale ref max; omit completely unless human scale truly helps). Focus 100% on the 3D mechanisms and diegetic world props (`D3.make.diegeticSign`).
+- Choreograph `D3.setCamera3D([...])` with **4+ contrasting angles** (3/4 hero, side cutaway, high-angle, macro close-up, low-angle) following the **`hold → move → hold`** beat rhythm (hold 0.45–0.7 s → purposeful move → hold; avoid constant aimless panning):
   - `locked hold`: `drift: 0` during crisp impacts
-  - `hard cut`: `dur: 0` (instant snap)
+  - `hard cut`: `dur: 0` (instant snap, especially right at a `cut` / `slide` stage switch)
   - `circular orbit`: `orbit: true` or `orbit: { center, angle, radius, y }` (≤ 40% of runtime)
   - `whip / punch-in / pull-back / truck`: `ease: 'whip' | 'outCubic' | 'inOutCubic'`
-  - **Loop:** end the final camera keyframe smoothly back at the exact opening pose (`qaCamLoop <= 1.2`).
+  - **Loop:** end the final camera keyframe (and final stage in `setStages`) back on the exact opening `P1` hero pose (`qaCamLoop <= 1.2`).
 
-### Pass 2 — Show What You Say & 2-Layer Continuous Motion (`draw3D(t, D3)`)
+### Pass 2 — Show What You Say, Interior Reveals & 2-Layer Motion (`draw3D(t, D3)`)
 - Trigger every physical verb from `plan.md`'s `## Peta Aksi` within the **first 40%** of its sentence (`S[i].at(word)`).
-- **Anti-Patung Rule:** never leave the main 3D subject frozen > 3 s while only the camera moves, and never do a 0.5 s one-shot followed by stillness. Pair every progressive mechanical action with **secondary 3D FX** using `D3.make.sparks`, `D3.make.dustPuffs`, `D3.make.heatVapor`, `D3.make.rubbleBurst`, `D3.make.flowArrows`, or `D3.make.particles`.
+- **Anti-Patung / Living Stage Rule:** keep the active stage visibly alive — never freeze the main 3D subject > 3 s while only the camera moves, and avoid 0.5 s one-shot animations followed by stillness. Combine **progressive mechanical actions** (`D3.anim.lift` for wall/cover interior reveals, `D3.anim.spin`, `D3.anim.sway`, `D3.anim.flicker`) with **secondary 3D FX** (`D3.make.flowAlong` for curved pipes/streams, `D3.make.sparks`, `dustPuffs`, `heatVapor`, `rubbleBurst`, `flowArrows`, `particles`). Everything must be deterministic from `t` only (`D3.seededRand`, no `Math.random`).
 
 ### Pass 3 — Editorial Diorama Kicker & Dark-UI HUD (`setup(D)` + `drawOverlay(t, cam)`)
 - Call `setHeadlines([])` and configure `setChapters([{ at, phase?, eyebrow, title, tone, scrim }, ...])` starting at `at: 0` with **3–5 logical phases**. If you change `scrim` (`'dark'` ↔ `'light'`) mid-phase, keep the same `phase` id (or identical `eyebrow` + `title`) so the segmented progress bar & `01/0N` counter stay accurate.

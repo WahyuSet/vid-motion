@@ -34,7 +34,7 @@ Use the canonical schema in `skills/diorama/SKILL.md`:
 ## 3. Beat Plan (`topics/<id>/plan.md`)
 
 Write two sections (do **not** duplicate a 2D beat table):
-1. **`## Dunia`**: list the 3D zones (coordinates & full 3-layer backgrounds — sky dome, terrain/walls, hero rigs, zero void) and where the rare Stickman 3D cameo (1–2× max) stands.
+1. **`## Dunia`**: design **Stage-Cut 3D Stages (`P1`, `P2`, `P3`…)**, each centered cleanly at `(0, 0, 0)` with full 3-layer backgrounds (sky dome, terrain/walls, hero rigs — zero void and zero tiny distant miniatures). Specify transitions between stages (`cut` or `slide` blur) and any **3D diegetic labels** (`D3.make.diegeticSign`, e.g., `"SUMUR TUA"`, `"10 × 10 m"`). Remember: changing VO sentence ≠ changing stage — stay on the same living stage while physical actions progress, and only cut/slide when location or scale truly changes. (Stickman cameo is optional & low-priority.)
 2. **`## Peta Aksi` (Show What You Say — 2-Layer Continuous Motion):**
    ```markdown
    | Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak) | Kicker (eyebrow / title / tone) |

@@ -10,11 +10,17 @@ const D3 = (() => {
     pmrem: null,
     envRT: null,
     camKeys: [],
+    stages: [],
+    stageTimeline: [],
+    stageBlur: 0,
     active: false,
     canvas: null,
     w: 1080,
     h: 1920,
     _v3: null,
+    _vRight: null,
+    _vUp: null,
+    _vFwd: null,
     _tmpObj: null,
     _texCache: new Map(),
   };
@@ -75,9 +81,69 @@ const D3 = (() => {
     S.scene = scene;
     S.camera = camera;
     S._v3 = new THREE.Vector3();
+    S._vRight = new THREE.Vector3();
+    S._vUp = new THREE.Vector3();
+    S._vFwd = new THREE.Vector3();
     S._tmpObj = new THREE.Object3D();
     S.active = true;
     return S;
+  }
+
+  // ---------- Stage-Cut system (bang-motion Cartoon Stage architecture in 3D) ----------
+  function stage(name = '') {
+    if (!S.scene) throw new Error('D3.stage() must be called inside setup3D(D3, D)');
+    const g = new THREE.Group();
+    g.name = name ? `stage:${name}` : `stage_${S.stages.length}`;
+    S.scene.add(g);
+    S.stages.push(g);
+    return g;
+  }
+
+  // entries: [{ at, stage, transition?: 'cut' | 'slide', axis?: 'x' | 'y', dist?: 2.6, outDur?: 0.28, inDur?: 0.42, blur?: 9 }, ...]
+  function setStages(entries) {
+    S.stageTimeline = (entries || []).slice().sort((a, b) => a.at - b.at);
+  }
+
+  function evalStage(t, allowBlur = true) {
+    if (!S.stageTimeline.length) {
+      S.stageBlur = 0;
+      return { stage: null, offset: 0, axis: 'x', blur: 0 };
+    }
+    let idx = 0;
+    for (let i = 0; i < S.stageTimeline.length; i++) {
+      if (t >= S.stageTimeline[i].at) idx = i;
+    }
+    const active = S.stageTimeline[idx].stage;
+    for (const st of S.stages) st.visible = (st === active);
+
+    let offset = 0, axis = 'x', blur = 0;
+    if (allowBlur) {
+      for (let i = 1; i < S.stageTimeline.length; i++) {
+        const e = S.stageTimeline[i];
+        if (e.transition !== 'slide') continue;
+        const outDur = e.outDur ?? 0.28;
+        const inDur = e.inDur ?? 0.42;
+        const dist = e.dist ?? 2.6;
+        const maxBlur = Math.min(10, e.blur ?? 9);
+        if (t >= e.at - outDur && t < e.at) {
+          const q = clamp((t - (e.at - outDur)) / Math.max(0.01, outDur));
+          offset = -dist * q * q;
+          blur = maxBlur * q * q;
+          axis = e.axis || 'x';
+          break;
+        }
+        if (t >= e.at && t <= e.at + inDur) {
+          const q = clamp((t - e.at) / Math.max(0.01, inDur));
+          const inv = 1 - q;
+          offset = dist * inv * inv * inv;
+          blur = maxBlur * inv * inv * inv;
+          axis = e.axis || 'x';
+          break;
+        }
+      }
+    }
+    S.stageBlur = blur;
+    return { stage: active, offset, axis, blur };
   }
 
   // ---------- 3D camera keyframes ----------
@@ -140,14 +206,28 @@ const D3 = (() => {
     return { pos, look, fov, drift };
   }
 
-  function applyCamera(t, shake = { x: 0, y: 0, z: 0 }) {
+  function applyCamera(t, shake = { x: 0, y: 0, z: 0 }, allowBlur = true) {
     const c = camera3DAt(t);
-    S.camera.position.set(c.pos[0] + shake.x, c.pos[1] + shake.y, c.pos[2] + shake.z);
+    const st = evalStage(t, allowBlur);
+    let px = c.pos[0] + shake.x, py = c.pos[1] + shake.y, pz = c.pos[2] + shake.z;
+    let lx = c.look[0], ly = c.look[1], lz = c.look[2];
+    if (st.offset) {
+      S._vFwd.set(lx - px, ly - py, lz - pz).normalize();
+      S._vUp.set(0, 1, 0);
+      S._vRight.crossVectors(S._vFwd, S._vUp);
+      if (S._vRight.lengthSq() < 1e-5) S._vRight.set(1, 0, 0);
+      else S._vRight.normalize();
+      S._vUp.crossVectors(S._vRight, S._vFwd).normalize();
+      const axisVec = st.axis === 'y' ? S._vUp : S._vRight;
+      px += axisVec.x * st.offset; py += axisVec.y * st.offset; pz += axisVec.z * st.offset;
+      lx += axisVec.x * st.offset; ly += axisVec.y * st.offset; lz += axisVec.z * st.offset;
+    }
+    S.camera.position.set(px, py, pz);
     if (Math.abs(S.camera.fov - c.fov) > 0.01) {
       S.camera.fov = c.fov;
       S.camera.updateProjectionMatrix();
     }
-    S.camera.lookAt(c.look[0], c.look[1], c.look[2]);
+    S.camera.lookAt(lx, ly, lz);
     S.camera.updateMatrixWorld();
     return c;
   }
@@ -969,6 +1049,103 @@ const D3 = (() => {
       return group;
     },
 
+    // Flowing droplets/electrons/load along any 3D CatmullRomCurve3 (bent pipes, rivers, cables)
+    flowAlong(count = 16, points = [[0, 0, 0], [2, 0, 0]], {
+      color = '#38BDF8', radius = 0.1, speed = 0.5, stretch = 1.6,
+      closed = false, tubeRadius = 0, tubeColor = '#94A3B8', tubeOpacity = 0.24,
+    } = {}) {
+      const group = new THREE.Group();
+      const pts = points.map(p => (Array.isArray(p) ? new THREE.Vector3(p[0], p[1], p[2]) : p.clone()));
+      const curve = new THREE.CatmullRomCurve3(pts, closed);
+      if (tubeRadius > 0) {
+        const tubeGeo = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 10), tubeRadius, 12, closed);
+        const tubeMat = new THREE.MeshStandardMaterial({
+          color: tubeColor, transparent: true, opacity: tubeOpacity, roughness: 0.2, metalness: 0.1, depthWrite: false,
+        });
+        group.add(new THREE.Mesh(tubeGeo, tubeMat));
+      }
+      const dropGeo = new THREE.SphereGeometry(radius, 10, 8);
+      const dropMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.25 });
+      const mesh = new THREE.InstancedMesh(dropGeo, dropMat, count);
+      group.add(mesh);
+
+      const pos = new THREE.Vector3(), tan = new THREE.Vector3();
+      const upY = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion(), dummy = new THREE.Object3D();
+      group.update = (t, active = true) => {
+        mesh.visible = !!active;
+        if (!active) return;
+        for (let i = 0; i < count; i++) {
+          const u = (((i / count + t * speed) % 1) + 1) % 1;
+          curve.getPointAt(u, pos);
+          curve.getTangentAt(u, tan).normalize();
+          quat.setFromUnitVectors(upY, tan);
+          const fade = closed ? 1 : Math.min(1, u * 6, (1 - u) * 6);
+          dummy.position.copy(pos);
+          dummy.quaternion.copy(quat);
+          dummy.scale.set(fade, fade * stretch, fade);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+      return group;
+    },
+
+    // Crisp 3D diegetic signboard living inside the world ("SUMUR TUA", "TURBIN", "10 x 10 m")
+    diegeticSign(text, {
+      w = 2.4, h = 0.72, depth = 0.08, bg = '#131A2E', color = '#FFFFFF',
+      border = '#F5B83D', fontSize = 62, radius = 20,
+    } = {}) {
+      const key = `dsign_${text}_${w}_${h}_${bg}_${color}_${border}_${fontSize}_${radius}`;
+      const cw = 512, ch = Math.max(128, Math.round(512 * (h / w)));
+      const map = makeCanvasTex(key, cw, () => {});
+      // Rebuild rectangular canvas with exact aspect ratio so text stays crisp
+      const cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      const g = cv.getContext('2d');
+      const pad = 8, r = Math.min(radius, ch / 2 - pad);
+      g.fillStyle = bg;
+      g.beginPath();
+      g.roundRect(pad, pad, cw - pad * 2, ch - pad * 2, r);
+      g.fill();
+      if (border) {
+        g.strokeStyle = border;
+        g.lineWidth = 10;
+        g.stroke();
+      }
+      const lines = String(text).split('\n');
+      let fs = fontSize;
+      g.font = `900 ${fs}px Nunito, system-ui, sans-serif`;
+      const maxW = Math.max(...lines.map(l => g.measureText(l).width));
+      if (maxW > cw * 0.84) fs = Math.floor(fs * (cw * 0.84) / maxW);
+      if (lines.length * fs * 1.15 > ch * 0.78) fs = Math.floor((ch * 0.78) / (lines.length * 1.15));
+      g.font = `900 ${fs}px Nunito, system-ui, sans-serif`;
+      g.fillStyle = color;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const lh = fs * 1.15, y0 = ch / 2 - ((lines.length - 1) * lh) / 2;
+      lines.forEach((ln, idx) => g.fillText(ln, cw / 2, y0 + idx * lh));
+      map.image = cv;
+      map.wrapS = THREE.ClampToEdgeWrapping;
+      map.wrapT = THREE.ClampToEdgeWrapping;
+      map.needsUpdate = true;
+
+      const group = new THREE.Group();
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, depth),
+        new THREE.MeshStandardMaterial({ color: bg, roughness: 0.55 })
+      );
+      frame.castShadow = true;
+      frame.receiveShadow = true;
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ map, roughness: 0.42, transparent: true })
+      );
+      face.position.z = depth / 2 + 0.004;
+      group.add(frame, face);
+      return group;
+    },
+
     // Displaced low-poly or smooth terrain plane
     terrain(w = 40, d = 40, segs = 36, heightFn = () => 0, { color = '#C8AC7E', flat = true, roughness = 0.92, map = null } = {}) {
       const geo = new THREE.PlaneGeometry(w, d, segs, segs);
@@ -994,6 +1171,43 @@ const D3 = (() => {
     },
   };
 
+  // ---------- Deterministic stage mechanical animators (adapted from bang-motion) ----------
+  const anim = {
+    // Lift wall/casing/lid up for interior reveal (and optionally close at tClose)
+    lift(obj, t, t0, { dy = 3.5, dx = 0, dz = 0, dur = 0.85, tClose = Infinity, ease = 'inOutCubic' } = {}) {
+      if (!obj.userData._basePos) obj.userData._basePos = [obj.position.x, obj.position.y, obj.position.z];
+      const base = obj.userData._basePos;
+      const easeFn = typeof ease === 'function' ? ease : (E[ease] || E.inOutCubic);
+      const open = P(t, t0, dur, easeFn);
+      const close = tClose < Infinity ? P(t, tClose, dur, easeFn) : 0;
+      const k = clamp(open * (1 - close));
+      obj.position.set(base[0] + dx * k, base[1] + dy * k, base[2] + dz * k);
+    },
+
+    // Continuous spin around local axis (fans, wheels, turbines)
+    spin(obj, t, { axis = 'z', speed = 2.0, phase = 0, active = true } = {}) {
+      obj.rotation[axis] = phase + (active ? t * speed : 0);
+    },
+
+    // Periodic harmonic sway (hanging lamps, leaves, valves)
+    sway(obj, t, { axis = 'z', amp = 0.08, freq = 1.6, phase = 0 } = {}) {
+      if (!obj.userData._baseRot) obj.userData._baseRot = [obj.rotation.x, obj.rotation.y, obj.rotation.z];
+      const idx = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+      obj.rotation[axis] = obj.userData._baseRot[idx] + Math.sin(t * freq + phase) * amp;
+    },
+
+    // Deterministic machine indicator / status light pulse
+    flicker(mat, t, { min = 0.25, max = 1.0, freq = 3.2, seed = 1, active = true } = {}) {
+      const wave = 0.5 + 0.5 * Math.sin(t * freq + seed * 1.7) * Math.cos(t * freq * 0.63 + seed);
+      const val = active ? lerp(min, max, wave) : 0;
+      if ('emissiveIntensity' in mat && mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0) {
+        mat.emissiveIntensity = val;
+      } else {
+        mat.opacity = val;
+      }
+    },
+  };
+
   function present() {
     if (!S.active) return;
     S.renderer.render(S.scene, S.camera);
@@ -1012,6 +1226,7 @@ const D3 = (() => {
   // One-line Mode A thumbnail helper: positions camera (or uses t), runs draw3D, renders & flushes GPU
   function renderThumb(t, { pos = null, look = null, fov = null } = {}) {
     if (!S.active) return;
+    evalStage(t, false);
     if (pos || look || fov != null) {
       const base = camera3DAt(t, true);
       const p = pos || base.pos, l = look || base.look, fv = fov ?? base.fov;
@@ -1023,23 +1238,33 @@ const D3 = (() => {
       S.camera.lookAt(l[0], l[1], l[2]);
       S.camera.updateMatrixWorld();
     } else {
-      applyCamera(t);
+      applyCamera(t, { x: 0, y: 0, z: 0 }, false);
     }
     if (typeof draw3D === 'function') draw3D(t, api);
     present();
   }
 
   function qaCams() {
-    return S.camKeys.slice(1).map(k => [k.at, k.at + (k.dur ?? 0.9)]);
+    const cams = S.camKeys.slice(1).map(k => [k.at, k.at + (k.dur ?? 0.9)]);
+    const stgs = S.stageTimeline.slice(1).map(s => [s.at, s.at + (s.transition === 'slide' ? (s.inDur ?? 0.42) : 0.2)]);
+    return cams.concat(stgs);
   }
 
   function qaCamLoop(total) {
-    if (!S.camKeys.length) return 0;
-    const c0 = camera3DAt(0, true);
-    const c1 = camera3DAt(total, true);
-    const dp = Math.hypot(c1.pos[0] - c0.pos[0], c1.pos[1] - c0.pos[1], c1.pos[2] - c0.pos[2]);
-    const dl = Math.hypot(c1.look[0] - c0.look[0], c1.look[1] - c0.look[1], c1.look[2] - c0.look[2]);
-    return +(dp + dl).toFixed(3);
+    let dist = 0;
+    if (S.camKeys.length) {
+      const c0 = camera3DAt(0, true);
+      const c1 = camera3DAt(total, true);
+      const dp = Math.hypot(c1.pos[0] - c0.pos[0], c1.pos[1] - c0.pos[1], c1.pos[2] - c0.pos[2]);
+      const dl = Math.hypot(c1.look[0] - c0.look[0], c1.look[1] - c0.look[1], c1.look[2] - c0.look[2]);
+      dist += dp + dl;
+    }
+    if (S.stageTimeline.length > 1) {
+      const s0 = evalStage(0, false).stage;
+      const s1 = evalStage(total, false).stage;
+      if (s0 !== s1) dist += 10;
+    }
+    return +dist.toFixed(3);
   }
 
   const api = {
@@ -1047,7 +1272,11 @@ const D3 = (() => {
     get scene() { return S.scene; },
     get camera() { return S.camera; },
     get renderer() { return S.renderer; },
+    stageBlur: () => S.stageBlur,
     init,
+    stage,
+    setStages,
+    evalStage,
     setCamera3D,
     camera3DAt,
     applyCamera,
@@ -1055,6 +1284,7 @@ const D3 = (() => {
     studioLights,
     tex,
     make,
+    anim,
     present,
     render,
     renderThumb,
