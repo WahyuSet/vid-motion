@@ -1,7 +1,10 @@
-// Stage-Cut Diorama 3D Blueprint (v4 — combining Diorama 3D + bang-motion Cartoon Stage patterns).
+// Clean Stage-Cut Diorama 3D Blueprint (v5 — depth: clean screen, subtitle + watermark only).
 // Showcases: D3.stage & D3.setStages (cut/slide blur at (0,0,0)), D3.make.flowAlong (curved 3D pipes),
-// D3.make.diegeticSign (world labels), D3.anim.{lift, spin, sway, flicker}, non-miniature framing,
-// hold->move->hold camera rhythm, phase-grouped Editorial Kicker, Dark-UI HUD, and dual-mode drawThumbnail().
+// D3.make.diegeticSign (world plaques), D3.anim.{lift, spin, sway, flicker}, continuous living camera flow,
+// clean drawOverlay() = '', and dual-mode drawThumbnail().
+// Depth (v5): 3/4 camera (azimuth 25-55 deg, elevation 15-35 deg) at fov 52, truck/orbit moves for parallax,
+// foreground props per stage (blurred by D3.post depth-of-field), D3.make.roundBox + D3.mat on hero props,
+// and studioLights' camera-following key light + fog (engine defaults, nothing to configure).
 
 let K = {};
 let ST = {};
@@ -28,12 +31,7 @@ function setup(D) {
   };
 
   setHeadlines([]);
-  setChapters([
-    { at: 0, phase: 1, eyebrow: 'MISTERI SUMUR', title: 'Ratusan ribu *liter/hari*', tone: 'amber', scrim: 'dark' },
-    { at: K.turun - 0.2, phase: 2, eyebrow: 'LAPISAN TANAH', title: 'Meresap lewat *batuan retak*', tone: 'blue', scrim: 'dark' },
-    { at: K.tangki - 0.45, phase: 2, eyebrow: 'SKALA VOLUME', title: 'Setara tangki *10 × 10 m*', tone: 'blue', scrim: 'light' },
-    { at: K.seimbang - 0.35, phase: 3, eyebrow: 'KESEIMBANGAN', title: 'Air masuk *tetap stabil*', tone: 'green', scrim: 'dark' },
-  ]);
+  setChapters([]);
 }
 
 async function setup3D(D3, D) {
@@ -44,14 +42,26 @@ async function setup3D(D3, D) {
   // ---------- STAGE 1 (P1): Courtyard + Pump + Cutaway at (0, 0, 0) ----------
   const P1 = D3.stage('sumur');
 
-  const deck = new THREE.Mesh(
-    new THREE.BoxGeometry(16, 0.35, 14),
-    new THREE.MeshStandardMaterial({ color: '#EAE5DA', roughness: 0.78 })
-  );
+  const deck = D3.make.roundBox(16, 0.35, 14, { radius: 0.12, material: D3.mat('concrete', { color: '#EAE5DA', seed: 3, repeat: [4, 4] }) });
   deck.position.set(0, 0.175, -7);
-  deck.receiveShadow = true;
-  deck.castShadow = true;
   P1.add(deck);
+
+  // Foreground parallax props: boulders at the front edge of the deck and on the base ledge under the cutaway
+  const rockMat = D3.mat('rock', { seed: 12, repeat: [1, 1] });
+  const fgRand = D3.seededRand(29);
+  [[4.6, 0.55, 1.9, 0.62], [5.5, 0.42, 1.1, 0.4], [-6.2, 0.5, 1.4, 0.5],
+   [3.8, -10.7, 2.6, 0.75], [-4.9, -10.8, 3.1, 0.6], [5.6, -10.85, 3.6, 0.45]].forEach(([x, y, z, r]) => {
+    const b = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), rockMat);
+    b.scale.set(1.15, 0.72, 1);
+    b.rotation.set(fgRand() * 3, fgRand() * 3, 0);
+    b.position.set(x, y, z);
+    b.castShadow = true;
+    b.receiveShadow = true;
+    P1.add(b);
+  });
+  const ledge = D3.make.roundBox(16.4, 0.6, 5.2, { radius: 0.1, material: D3.mat('soil', { seed: 8, repeat: [4, 2] }) });
+  ledge.position.set(0, -11.5, 2.3);
+  P1.add(ledge);
 
   // Back courtyard colonnade for 3-layer depth
   const arcMat = new THREE.MeshStandardMaterial({ color: '#DFD7C8', roughness: 0.82 });
@@ -67,18 +77,10 @@ async function setup3D(D3, D) {
   }
 
   // Monument + orbiting crowd
-  const monument = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 3.0, 2.4),
-    new THREE.MeshStandardMaterial({ color: '#1E222B', roughness: 0.55 })
-  );
+  const monument = D3.make.roundBox(2.4, 3.0, 2.4, { radius: 0.08, material: D3.mat('plastic', { color: '#1E222B', roughness: 0.55 }) });
   monument.position.set(2.8, 1.85, -5.2);
-  monument.castShadow = true;
-  monument.receiveShadow = true;
   P1.add(monument);
-  const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(2.48, 0.28, 2.48),
-    new THREE.MeshStandardMaterial({ color: '#D4A543', roughness: 0.35, metalness: 0.45 })
-  );
+  const trim = D3.make.roundBox(2.48, 0.28, 2.48, { radius: 0.05, material: D3.mat('metal', { textured: false, color: '#D4A543', roughness: 0.35, metalness: 0.6 }) });
   trim.position.set(2.8, 2.85, -5.2);
   P1.add(trim);
 
@@ -92,19 +94,15 @@ async function setup3D(D3, D) {
   P1.add(ST.crowd);
 
   // Pump motor housing with spinning rotor + flickering sensor LED + diegetic 3D sign
-  const pumpBox = new THREE.Mesh(
-    new THREE.BoxGeometry(1.15, 0.85, 0.9),
-    new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.45, metalness: 0.35 })
-  );
+  const pumpBox = D3.make.roundBox(1.15, 0.85, 0.9, { radius: 0.09, material: D3.mat('metal', { color: '#52627A', seed: 21, repeat: [1, 1] }) });
   pumpBox.position.set(0.4, 0.78, -2.4);
-  pumpBox.castShadow = true;
   P1.add(pumpBox);
 
   ST.rotor = new THREE.Group();
   ST.rotor.position.set(0.4, 0.78, -1.92);
   const hubMat = new THREE.MeshStandardMaterial({ color: '#F5B83D', roughness: 0.35, metalness: 0.5 });
   for (let b = 0; b < 3; b++) {
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.62, 0.06), hubMat);
+    const blade = D3.make.roundBox(0.11, 0.62, 0.06, { radius: 0.025, segments: 2, material: hubMat });
     blade.rotation.z = (b * Math.PI) / 3;
     ST.rotor.add(blade);
   }
@@ -120,10 +118,7 @@ async function setup3D(D3, D) {
   P1.add(wellSign);
 
   // Underground strata + sliding cutaway lid (interior reveal via D3.anim.lift)
-  const soilMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(16, 3.0, 12),
-    new THREE.MeshStandardMaterial({ map: D3.tex.soil({ repeat: [3, 1] }), roughness: 0.92 })
-  );
+  const soilMesh = new THREE.Mesh(new THREE.BoxGeometry(16, 3.0, 12), D3.mat('soil', { repeat: [3, 1] }));
   soilMesh.position.set(0, -1.5, -6);
   soilMesh.receiveShadow = true;
   P1.add(soilMesh);
@@ -192,19 +187,24 @@ async function setup3D(D3, D) {
   // ---------- STAGE 2 (P2): Scale Tank Studio cleanly centered at (0, 0, 0) ----------
   const P2 = D3.stage('tangki');
 
-  const studioFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(18, 0.4, 16),
-    new THREE.MeshStandardMaterial({ map: D3.tex.concrete({ repeat: [3, 3] }), roughness: 0.86 })
-  );
+  const studioFloor = D3.make.roundBox(18, 0.4, 16, { radius: 0.12, material: D3.mat('concrete', { repeat: [3, 3] }) });
   studioFloor.position.set(0, -0.2, 0);
-  studioFloor.receiveShadow = true;
   P2.add(studioFloor);
+
+  // Foreground parallax props for the tank stage
+  const crateMat = D3.mat('plastic', { color: '#C9A46A', roughness: 0.7, clearcoat: 0 });
+  [[-5.4, 0.45, 4.6, 0.9, 0.2], [-4.4, 0.3, 5.6, 0.6, -0.4], [5.0, 0.4, 4.9, 0.8, 0.5]].forEach(([x, y, z, s, ry]) => {
+    const c = D3.make.roundBox(s, s, s, { radius: 0.06, material: crateMat });
+    c.position.set(x, y, z);
+    c.rotation.y = ry;
+    P2.add(c);
+  });
 
   ST.tankGroup = new THREE.Group();
   ST.tankGroup.add(D3.make.wireCube(4.6, 4.6, 4.6, { col: '#2D8CFF', fillOpacity: 0.1 }));
   ST.tankWater = new THREE.Mesh(
-    new THREE.BoxGeometry(4.42, 4.42, 4.42),
-    new THREE.MeshStandardMaterial({ color: '#38BDF8', transparent: true, opacity: 0.62, roughness: 0.18 })
+    D3.make.roundBoxGeometry(4.42, 4.42, 4.42, { radius: 0.06 }),
+    D3.mat('water', { color: '#38BDF8', textured: false, opacity: 0.62 })
   );
   ST.tankWater.position.y = -2.21;
   ST.tankGroup.add(ST.tankWater);
@@ -232,25 +232,24 @@ async function setup3D(D3, D) {
     { at: K.seimbang - 0.4, stage: P1, transition: 'slide', axis: 'x', dist: -2.8, blur: 9 },
   ]);
 
-  const HERO = { pos: [6.8, 7.2, 10.6], look: [0.1, 0.5, -3.2], fov: 38, drift: 0.04 };
+  // 3/4 views at fov 52 (engine default): every shot sees two faces of its subject, and moves truck or orbit
+  // across it (lateral motion = parallax) instead of only pushing in. Focus follows `look` automatically.
+  const HERO = { pos: [4.9, 5.3, 6.7], look: [0.1, 0.5, -3.2], fov: 52, drift: 0.1 };
   D3.setCamera3D([
     HERO,
-    // P1: circular orbit around courtyard during hook (no miniature wide view)
-    { at: 0.4, dur: Math.max(1.2, K.turun - 1.0), look: [0.1, 0.5, -3.2], orbit: { angle: -0.26 } },
-    // P1: pedestal plunge to underground cutaway + lid lift reveal
-    { at: K.turun - 0.3, dur: 1.1, pos: [-0.8, -2.2, 13.6], look: [-0.8, -2.4, -0.2], fov: 37, drift: 0.02 },
-    // P1: locked hold (drift: 0) on curved seepage streams
-    { at: K.mengalir - 0.25, dur: 1.0, pos: [-1.0, -6.2, 13.0], look: [-1.0, -6.3, 0.1], fov: 36, drift: 0 },
-    // P2: hard camera snap at stage slide boundary (all props cleanly centered at (0,0,0)!)
-    { at: K.tangki - 0.45, dur: 0, pos: [-1.6, 3.8, 14.4], look: [-0.2, 2.2, 0.4], fov: 38, drift: 0.02 },
-    // P2: hold -> circular orbit move around tank & scale ref
-    { at: K.kecil - 0.2, dur: 1.4, pos: [0.8, 2.8, 15.8], look: [-0.6, 2.1, 0.6], fov: 37, orbit: true, drift: 0.02 },
-    // P1: hard camera snap back to full cutaway at return slide boundary
-    { at: K.seimbang - 0.4, dur: 0, pos: [-0.4, -4.4, 16.8], look: [-0.4, -4.4, -0.2], fov: 38, drift: 0.02 },
-    { at: K.sensor - 0.1, dur: 1.6, pos: [0.2, -3.8, 15.2], look: [-0.5, -4.2, -0.2], fov: 38, drift: 0.02 },
-    // P1: crane-up + seamless loop back to exact HERO framing
-    { at: K.penutup - 0.1, dur: 1.5, pos: [3.8, 3.6, 13.0], look: [0.0, 0.3, -2.4], fov: 38, drift: 0.03 },
-    { at: K.apa - 0.2, dur: Math.max(1.2, K.end - K.apa - 0.25), ...HERO, ease: 'inOutCubic' },
+    { at: 0.2, dur: Math.max(2.0, K.turun - 0.8), look: [0.1, 0.5, -3.2], orbit: { angle: -0.32 } },
+    // cutaway seen from the front-right, so the cross-section and the block's top and side all read
+    { at: K.turun - 0.3, dur: Math.max(2.5, K.mengalir - K.turun - 0.4), pos: [4.6, 0.2, 10.4], look: [-0.8, -2.8, -0.4] },
+    // truck left and down along the seepage: lateral move past the foreground boulders
+    { at: K.mengalir - 0.25, dur: Math.max(2.5, K.tangki - K.mengalir - 0.6), pos: [-4.4, -3.6, 8.2], look: [-1.0, -6.0, 0.1] },
+    { at: K.tangki - 0.45, dur: 0, pos: [-9.0, 6.4, 10.4], look: [0.0, 2.0, 0.2] },
+    { at: K.tangki - 0.4, dur: Math.max(2.0, K.kecil - K.tangki - 0.2), pos: [-6.4, 5.2, 11.8], look: [-0.2, 2.0, 0.4] },
+    { at: K.kecil - 0.2, dur: Math.max(2.5, K.seimbang - K.kecil - 0.5), pos: [7.4, 4.6, 11.0], look: [0.2, 2.0, 0.4], orbit: true },
+    { at: K.seimbang - 0.4, dur: 0, pos: [5.2, -2.0, 11.4], look: [-0.5, -4.6, -0.2] },
+    { at: K.seimbang - 0.35, dur: Math.max(2.0, K.sensor - K.seimbang - 0.2), pos: [-3.6, -2.9, 9.4], look: [-0.6, -4.5, -0.2] },
+    { at: K.sensor - 0.1, dur: Math.max(2.0, K.penutup - K.sensor - 0.2), pos: [-1.6, -0.6, 8.8], look: [-0.3, -2.8, -0.4] },
+    { at: K.penutup - 0.1, dur: Math.max(1.8, K.apa - K.penutup - 0.2), pos: [5.6, 3.8, 7.4], look: [0.0, 0.3, -2.4] },
+    { at: K.apa - 0.2, dur: Math.max(2.0, K.end - K.apa - 0.3), ...HERO, ease: 'inOutCubic' },
   ]);
 }
 
@@ -290,46 +289,9 @@ function draw3D(t, D3) {
   ST.tankWater.position.y = -2.21 + (4.42 * fill) / 2;
 }
 
+// Clean video overlay policy: only active-word captions and optional watermark.
 function drawOverlay(t) {
-  let s = '';
-
-  s += hudCounter(t, 0.15, 540, 420, 915300, {
-    from: 120000, dur: 2.2, suffix: ' L', label: 'Per hari dari 1 sumur', tOut: K.turun - 0.35,
-  });
-
-  if (t >= K.batu - 0.15 && t < K.mengalir + 0.1) {
-    s += hudTag('Batu lapuk', t, K.batu, 760, 560, { target: D3.project(2.0, -1.3, 0.2), tOut: K.mengalir - 0.2 });
-  }
-  if (t >= K.batuan - 0.15 && t < K.tangki - 0.5) {
-    s += hudTag('Celah batuan retak', t, K.batuan, 720, 980, {
-      target: D3.project(1.2, -7.2, 0.35), dotCol: C.cool, tOut: K.tangki - 0.65,
-    });
-  }
-  if (t >= K.kecil && t < K.seimbang - 0.45) {
-    s += hudTag('Skala 1,78 m', t, K.kecil, 290, 1080, {
-      target: D3.project(-2.35, 1.35, 2.1), dotCol: C.accent, tOut: K.seimbang - 0.6, size: 26,
-    });
-  }
-
-  if (t >= K.seimbang - 0.1 && t < K.sensor) {
-    const inflow = 0.2 + 0.62 * P(t, K.masuk, 1.1, E.outCubic);
-    const draw = 0.2 + 0.58 * P(t, K.masuk + 0.25, 1.1, E.outCubic);
-    s += hudBars(t, K.seimbang, 540, 1575, 880, [
-      { label: 'Aliran masuk', p: inflow, col: C.cool, sub: 'stabil' },
-      { label: 'Disedot', p: draw, col: C.leaf, sub: 'terukur' },
-    ], { tOut: K.sensor - 0.2 });
-  }
-  if (t >= K.sensor - 0.1 && t < K.penutup) {
-    s += hudChart(t, K.sensor, 540, 1565, 860, 175, [0.62, 0.58, 0.52, 0.49, 0.53, 0.58, 0.63, 0.65], {
-      title: 'Tinggi muka air', dur: 1.5, col: C.cool, limit: 0.36, limitLabel: 'batas aman', tOut: K.penutup - 0.2,
-    });
-    s += cite('Demo Diorama 3D • Data hidrogeologi ilustratif', t, K.sensor + 0.15, K.penutup - 0.2, 1690);
-  }
-  if (t >= K.apa - 0.2) {
-    s += hudCtaPill('Mau bedah apa lagi? *Tulis di komentar!*', t, K.apa - 0.15, { tOut: K.end - 0.55 });
-  }
-
-  return s;
+  return '';
 }
 
 function cues(D) {

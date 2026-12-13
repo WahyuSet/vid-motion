@@ -11,7 +11,7 @@ Use the 1-line `D3.renderThumb(t, { pos, look, fov })` helper — it positions t
 
 ```js
 function drawThumbnail() {
-  D3.renderThumb(K.impactBeat, { pos: [3.2, 2.8, 7.2], look: [0, 0.8, 0], fov: 36 });
+  D3.renderThumb(K.impactBeat, { pos: [3.6, 3.4, 5.6], look: [0, 0.8, 0], fov: 50 });
   const pt = D3.project(0, 0.5, 0);
   return {
     world: '',

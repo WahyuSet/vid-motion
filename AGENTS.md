@@ -6,7 +6,7 @@ Guide for AI agents that make videos with this repo. Read it fully before your f
 
 Vertical **YouTube Shorts (1080×1920, 60 fps default / 30 fps for diorama, 40–60 s or 45–150 s for `diorama`)**
 in **Indonesian** for five channels.
-Every frame is drawn in a headless browser from code (SVG for 2D themes, Three.js WebGL + SVG HUD for `diorama`),
+Every frame is drawn in a headless browser from code (SVG for 2D themes, Three.js WebGL + clean captions/watermark SVG for `diorama`),
 voiced by TTS, and encoded with ffmpeg.
 All video visuals are drawn by you in `scenes.js`. Exceptions:
 - `sejarah` may use licensed archive images (public domain, CC0, CC BY, CC BY-SA) under `channels/sejarah/RULES.md`;
@@ -22,7 +22,7 @@ All video visuals are drawn by you in `scenes.js`. Exceptions:
 | `tikus` — name not chosen yet | Si Tikus (`tikus`, editorial cartoon) | `newsprint`: newspaper grey, condensed titles on white strips with a red edge, navy lower-third captions, red label stamps | politics, government, personal finance, economy, investment education |
 | `stickman` — name not chosen yet | Stickman (`stickman`, doodle) | `notebook`: ruled page with a red margin, handwritten titles and captions, highlighter, circled-word stamps | health, the human body, education |
 | `sejarah` — **Jejak Arsip** (`@jejakarsip`) | **none**: realistic props carry the picture (gradients, soft blurred shadows, highlights) | `arsip`: aged archive paper with stains and folds, sepia grade, Playfair Display titles on paper strips, Courier Prime typewriter captions, oxblood seal stamps | Indonesian history: places, names, people, traditions |
-| `diorama` — name not chosen yet | **rare functional cameo (video) / mandatory (AI thumb)**: 3D green-headed Stickman (`D3.make.stickman`) + Three.js stylized diorama | `diorama`: clean 3D WebGL canvas (no paper grain), Editorial Diorama Kicker (top scrim + segmented progress + phase-colored accent pill), white outlined captions with active-word yellow pill, dark-navy HUD cards/charts/counters | science, geography, engineering, how things work, deep explainers (45–150 s) |
+| `diorama` — name not chosen yet | **rare functional cameo (video) / mandatory (AI thumb)**: 3D green-headed Stickman (`D3.make.stickman`) + Three.js stylized diorama | `diorama`: clean 3D WebGL canvas (no paper grain, zero 2D HUD clutter — **only active-word yellow-pill captions + watermark** inside video; optional diegetic 3D world signs `D3.make.diegeticSign`) | science, geography, engineering, how things work, deep explainers (45–150 s) |
 
 Each `channels/<id>/` holds `channel.json` (name, handle, tagline, mascot, theme, topics, watermark, and an
 optional `sapaan`: the channel's spoken greeting, said once right after the hook; see `skills/tulis-naskah`) and
@@ -164,7 +164,7 @@ need it, and re-check old topics with `preview` afterwards.
 - `format`: `"short"` (default, 40–60 s) or `"deep"` (45–150 s target, up to 165 s checker ceiling, multi-chapter Shorts for `diorama`).
 - `thumbnail`: optional `{"bg": "thumb-bg.jpg"}` for AI-illustrated full-bleed thumbnails (auto-detected in order `png`, `jpg`, `jpeg`, `webp` if `topics/<id>/thumb-bg.*` exists).
 - `badge`: optional circular brand badge top-right (e.g. `"biar\ntahu"`), from `channel.json` or `script.json`.
-- `style`: `"paper"` (2D SVG world), `"diorama"` (Three.js 3D world + SVG HUD overlay), or `"panel"` (legacy).
+- `style`: `"paper"` (2D SVG world), `"diorama"` (Three.js 3D world + clean captions/watermark), or `"panel"` (legacy).
 - `progress`: `true` shows a progress bar at the top (off by default).
 - `fps`: 60 by default (smoother motion); set `"fps": 30` for `diorama` (recommended for 3D WebGL speed) or while iterating.
 - `music`: **`false` by default** (no BGM added by the pipeline). Set `"music": true` to enable the built-in
@@ -203,30 +203,25 @@ For the loop, make the last key go back to the first view, starting at about `D.
 `*word*` is yellow, `\n` breaks lines, shrinks to 780 px wide, default `y` 360. Overlaps are resolved for you.
 Keep them 2–4 words; they repeat the key idea, not the subtitle.
 
-**Chapters / Kicker.** `setChapters([{at, icon: () => svg}], {at, end})`: a badge top-right that changes per chapter;
-during the recap window all earlier icons line up with a green check. Icons are drawn around (0,0), ~28 px.
-In `diorama` theme (or whenever items have `title`/`label`), `setChapters([{at, phase?, eyebrow, title, tone?, scrim?}, ...])`
-renders the **Editorial Diorama Kicker** top-left: subtle adaptive gradient scrim, mini segmented progress bar,
-phase-colored dot + eyebrow, and bold 2-part phase headline where `*word*` sits inside a phase-colored pill
-(`tone: 'red' | 'blue' | 'amber' | 'green'`, `scrim: 'dark' | 'light' | 'none'`). Start at `at: 0` with **3–5
-logical phases** (consecutive entries sharing `phase` or identical `eyebrow`+`title` stay 1 progress segment even
-when toggling `scrim`).
+**Chapters / Kicker.** `setChapters([{at, icon: () => svg}], {at, end})`: a badge top-right that changes per chapter in 2D channels (`paper`, `newsprint`, `notebook`, `arsip`).
+For **`diorama`**, keep `setChapters([])` and `setHeadlines([])` empty so video frames stay clean (**only subtitle + watermark**). (Legacy HUD/Kicker functions remain in `engine/lib.js` only for backward compatibility with older scenes and thumbnails.)
 
 ## 3D Diorama API (`style: "diorama"`, `engine/diorama3d.js`)
 
 For full 3D workflow instructions, read `skills/diorama/SKILL.md`.
-Define `async function setup3D(D3, D)` (build Three.js meshes/lights and call `D3.setCamera3D(...)`) and
-`function draw3D(t, D3)` (animate meshes deterministically from `t`), alongside `setup(D)` (with `setHeadlines([])`
-and `setChapters([...])`), `drawOverlay(t, cam)`, `cues(D)`, and `drawThumbnail()`.
-See `topics/demo-diorama/scenes.js` (compact v3 blueprint) and `topics/rel-kereta-baja/scenes.js` (full multi-zone example).
+Define `async function setup3D(D3, D)` (build Three.js meshes/lights and call `D3.setCamera3D(...)` with continuous 3/4-view camera motion, a foreground parallax layer per stage, static gaps ≤ 2.5 s) and
+`function draw3D(t, D3)` (animate meshes deterministically from `t`), alongside `setup(D)` (clean screen: `setHeadlines([]); setChapters([]);`), `drawOverlay(t) { return ''; }`, `cues(D)`, and `drawThumbnail()`.
+See `topics/demo-diorama/scenes.js` (Stage-Cut v4 clean blueprint) and `topics/kenapa-bendungan-melengkung/scenes.js` (full multi-stage clean example; `topics/rel-kereta-baja/scenes.js` is legacy v3).
 
 | helper | purpose |
 |---|---|
 | `D3.stage(name)` / `D3.setStages([...])` | Stage-Cut 3D scene groups at `(0,0,0)` with `'cut'` or `'slide'` (`axis`, `dist`, `blur <= 10`) transitions |
-| `D3.studioLights(preset, opts)` | hemisphere + shadow-casting directional key + rim light (`'day' \| 'desert' \| 'studio' \| 'underground' \| 'night'`) |
-| `D3.setCamera3D([{pos, look, fov?, drift?}, {at, dur, pos?, look?, fov?, drift?, ease?, orbit?}])` | 3D camera keyframes (`dur: 0` = instant hard cut, `drift: 0` = locked hold, `ease: 'inOutCubic'\|'outCubic'\|'whip'`, `orbit: true\|{center?, angle?, radius?, y?, dir?}` = true circular arc) |
+| `D3.studioLights(preset, opts)` | hemisphere + shadow-casting directional key + rim light (`'day' \| 'desert' \| 'studio' \| 'underground' \| 'night'`); the key follows the camera and fog is on by default (`{keyAngle, follow, fog, legacy}`). Use presets as they are; never raise the hemisphere fill |
+| `D3.post({dof: {focus, range, maxBlur}, ao: {strength, radius}, vignette, grade} \| false)` | post pass, on by default: depth AO, tilt-shift DOF, vignette, colour grade (`false` = plain render) |
+| `D3.setCamera3D([{pos, look, fov?, drift?, focus?}, {at, dur, pos?, look?, fov?, drift?, ease?, orbit?, focus?}])` | 3D camera keyframes (default `fov` 52: use 48–60, 40–45 only for distant establishing; `dur: 0` = instant hard cut, `drift: 0` = locked hold, `ease: 'inOutCubic'\|'outCubic'\|'whip'`, `orbit: true\|{center?, angle?, radius?, y?, dir?}` = true circular arc, `focus` = DOF focus distance when the hero changes) |
 | `D3.project(x, y, z)` | projects a 3D world point to 1080×1920 SVG `{x, y, z, inDepth, visible}` (`visible` checks both depth and viewport bounds) |
-| `D3.tex.soil / bedrock / brick / water / asphalt / concrete / metal / glow` | deterministic offline procedural canvas textures (`bedrock` returns `{map, bumpMap}`; pass `{clone: true}` before animating `.offset`) |
+| `D3.make.roundBox(w, h, d, {radius, segments, material})` + `D3.mat(kind, opts)` | rounded-edge hero props with material presets (`concrete`, `metal`, `plastic`, `rock`, `soil`, `water`); raw `BoxGeometry` only for background filler |
+| `D3.tex.set(kind, opts)` / `D3.tex.soil / bedrock / brick / water / asphalt / concrete / metal / glow` | deterministic offline procedural canvas textures (`set` returns `{map, roughnessMap, bumpMap}`, `bedrock` returns `{map, bumpMap}`; pass `{clone: true}` before animating `.offset`) |
 | `D3.make.skyDome / flowAlong / diegeticSign / sparks / dustPuffs / heatVapor / rubbleBurst / flowArrows` | Stage-Cut 3D Kit builders (sky dome, curved 3D pipe/stream flow, world signboards, deterministic 2-layer FX via `.update(t)` / `.update(t, t0)`) |
 | `D3.anim.lift / spin / sway / flicker` | deterministic stage animators (wall/cover interior lift, continuous spin, sway, status light pulse) |
 | `D3.make.crowd / wireCube / human / stickman / particles / terrain / glowSprite / loadGLB` | instanced crowd, wireframe tank, scale human, optional green-headed Stickman cameo (`{height, gear: 'none'\|'proyek'\|'lab', armPose: 'point'\|'cheer'\|'idle', face: 'smile'\|'wow'\|'shock'}`), rising/falling particles, low-poly terrain, glow sprites, optional `.glb` loader |
@@ -338,7 +333,7 @@ Colours: use `C.*` (`ink`, `muted`, `yellow`, `accent`, `cool`, `leaf`, `line`, 
 
 - Progress bar (only with `"progress": true`) at the top (y ≈ 28, x 40–1040, 10 px).
 - **2D themes (`paper`, `newsprint`, `notebook`, `arsip`):** Headline ~y 280–480 (keep ≥ y 280). Chapter badge (950, 190). Captions centred at y 1500. `cite` at y 1395. Keep subject between y 550 and y 1400.
-- **3D `diorama` theme:** Editorial Kicker top-left (y 0–250), optional `brandBadge` top-right (948, 168). 3D subject safe zone `x 10–86%`, `y 26–72%` (`y 500–1380`). Active captions centred at `y 1350–1380`. Compact bottom HUD cards (`h ≤ 180`) around `y 1540–1585`. `cite()` defaults safely to `y = 1520` in `diorama` (pass `y = 1690` below a bottom card).
+- **3D `diorama` theme (clean screen — ONLY subtitle + watermark):** keep `y 0–300` completely clear (except optional top-left `watermark` at `x 64, y 190`). Frame the 3D hero mechanism prominently inside `x 10–86%`, `y 22–72%` (`y 420–1380`) at 45–70% of that height, in 3/4 view (camera 25–55° azimuth, 20–40° elevation, `fov` 48–60; see `channels/diorama/RULES.md`). Active captions centred at `y 1350–1380`. Reserve `titleText`, `brandBadge`, `thumbArrow`, and `hudTag` for `drawThumbnail()` (do **not** add 2D HUD cards, bars, counters, tags, Kicker, or `cite` banners over video frames).
 - Keep important elements clear of the right-side Shorts buttons (`x > 960, y 1000–1700`) and bottom Shorts UI (`y > 1600` for 2D; below compact HUD cards for `diorama`).
 - World strokes scale with zoom: at `z = 3` a 7-unit outline is 21 px. Draw close-up props a bit thinner.
 - Draw every frame from `t` only (no state, no `Math.random`): frames are rendered out of order by parallel workers.
@@ -355,7 +350,7 @@ function cues(D) { return []; }
 
 **3D `diorama` topic** (defines `setup3D` so `mode3D()` activates `diorama` theme during preview):
 ```js
-function setup(D) { setHeadlines([]); setChapters([{ at: 0, eyebrow: 'PREVIEW', title: 'Cek *timing*', tone: 'amber' }]); }
+function setup(D) { setHeadlines([]); setChapters([]); }
 async function setup3D(D3, D) { D3.studioLights('day'); D3.setCamera3D([{ pos: [8, 6, 10], look: [0, 0, 0] }]); }
 function draw3D(t, D3) {}
 function cues(D) { return []; }

@@ -31,6 +31,8 @@ agent tidak pernah melewatinya sendiri.
 | napoleon-jawa | sejarah | Napoleon tidak pernah ke Jawa, tapi jejaknya masih kamu lewati? | jejak | video | durasi 58.1s (3484 frame, 60 fps), suara Edge; tunggu ditonton → siap-upload |
 | rel-kereta-baja | diorama | Kenapa rel kereta pakai baja? | deep-diorama | video | v3 upgrade: narasi ringan 1 tarikan lisan + CTA komentar (14 baris, 91.1s, Edge TTS), gerak 3D 2-lapis Anti-Patung (rig uji lentur baja R260 aktif, percikan 3D, debu, uap panas, panah mengalir), 1x cameo Stickman proyek, thumbnail AI full-screen 9:16; check ok, menunggu ACC Visual Gate & full render v3 |
 | kenapa-ac-dingin | diorama | AC di kamarmu itu sebenarnya nggak pernah bikin dingin | deep-diorama | naskah-ok | diminta langsung lewat chat & plan disetujui (explainer 4 bab, 75-95s, thumbnail Mode A By Scene 3D); sedang membangun adegan 3D menuju Visual Gate |
+| kenapa-obat-pahit | diorama | Baru nempel sebentar di lidah, kenapa obat rasanya pahit banget? | deep-diorama | video | 88.0s (2641 frame, 30 fps, voice/full.wav + Whisper alignment, SFX rekaman engine/sfx, music: false), 4 zona diorama 3D detail + Diorama 3D Kit + 14/14 gerak Show-What-You-Say, 1x cameo Stickman lab, thumbnail Mode B AI full-bleed (319 KB); tunggu ditonton -> siap-upload |
+| kenapa-bendungan-melengkung | diorama | Kenapa tembok bendungan raksasa itu dibikin melengkung, bukan lurus tebal? | deep-diorama | video | 78.6s (2357 frame, 30 fps, voice/full.wav + Whisper alignment, SFX rekaman engine/sfx, music: false), 5 stage Stage-Cut Clean v4 + 15/15 sinkron Show-What-You-Say + tekstur PBR 1024px (beton bekisting/basah, tebing/rumput, riak air, baja), 1x cameo Stickman proyek, thumbnail Mode A 3D (262 KB); tunggu ditonton -> siap-upload |
 
 ## Usulan
 

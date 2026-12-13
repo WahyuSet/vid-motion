@@ -5,7 +5,6 @@
   "fps": 30,
   "gap": 0.16,
   "pause": 0.22,
-  "badge": "diorama\n3D",
   "captions": {"words": 5, "mode": "active", "y": 1360},
   "tail": 1.6,
   "outro": "",

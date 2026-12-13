@@ -71,6 +71,23 @@ def voice_for(i, text, cfg, cache_dir, topic_dir):
     elif provider == "file":
         src = recording(topic_dir, i)
         data, ext, words = src.read_bytes(), src.suffix, None
+    elif provider == "draft":
+        import io
+        import wave
+        toks = text.split()
+        weights = [max(2, len(norm(w))) for w in toks]
+        total_w = max(1, sum(weights))
+        dur_total = max(1.2, len(toks) / 2.25)
+        t_cur, words = 0.05, []
+        for tok, wt in zip(toks, weights):
+            wd = max(0.08, (dur_total - 0.1) * wt / total_w)
+            words.append({"w": re.sub(r"[,.:;?!]+$", "", tok), "t": round(t_cur, 3), "d": round(wd, 3)})
+            t_cur += wd
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(48000)
+            wf.writeframes(b"\x00\x00" * int(48000 * (t_cur + 0.08)))
+        data, ext = buf.getvalue(), ".wav"
     else:
         raise SystemExit(f"unknown TTS provider {provider!r} (edge, azure, elevenlabs, file)")
 

@@ -23,7 +23,12 @@ const D3 = (() => {
     _vFwd: null,
     _tmpObj: null,
     _texCache: new Map(),
+    lights: null,       // { key, rim, hemi, cfg, follow, keyAngle, keyElev, span, fog } from studioLights()
+    focusDist: 10,      // depth-of-field focus distance of the current frame (world units)
+    post: null,         // post-processing state from setupPost()
   };
+
+  const DEFAULT_FOV = 52;  // vertical; on 9:16 this is ~31 deg horizontal (38 was ~23 deg: telephoto, flat)
 
   function seededRand(seed = 1) {
     let a = (seed | 0) || 1;
@@ -65,7 +70,7 @@ const D3 = (() => {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#D9D0BE');
 
-    const camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, w / h, 0.1, 400);
     camera.position.set(12, 10, 14);
     camera.lookAt(0, 0, 0);
 
@@ -86,6 +91,7 @@ const D3 = (() => {
     S._vFwd = new THREE.Vector3();
     S._tmpObj = new THREE.Object3D();
     S.active = true;
+    setupPost(w, h);
     return S;
   }
 
@@ -147,21 +153,25 @@ const D3 = (() => {
   }
 
   // ---------- 3D camera keyframes ----------
-  // keys: [{ pos: [x,y,z], look: [x,y,z], fov: 38, drift?: 0.04 }, { at, dur, pos?, look?, fov?, drift?, ease?, orbit? }, ...]
+  // keys: [{ pos: [x,y,z], look: [x,y,z], fov: 52, drift?: 0.04, focus? }, { at, dur, pos?, look?, fov?, drift?, ease?, orbit?, focus? }, ...]
   // Use dur: 0 for an instant hard cut, drift: 0 for a locked hold, orbit: true|{center?, angle?, radius?, y?, dir?} for circular arcs.
+  // focus: depth-of-field focus distance in world units (default: distance camera -> look); 'look' eases back to auto.
   function setCamera3D(keys) {
     S.camKeys = keys || [];
   }
 
+  const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
   function camera3DAt(t, noDrift = false) {
     if (!S.camKeys.length) {
-      return { pos: [12, 10, 14], look: [0, 0, 0], fov: 38, drift: 0.04 };
+      return { pos: [12, 10, 14], look: [0, 0, 0], fov: DEFAULT_FOV, drift: 0.10, focus: null };
     }
     const k0 = S.camKeys[0];
     let pos = [...k0.pos];
     let look = [...(k0.look || [0, 0, 0])];
-    let fov = k0.fov ?? 38;
-    let drift = k0.drift ?? 0.04;
+    let fov = k0.fov ?? DEFAULT_FOV;
+    let drift = k0.drift ?? 0.10;
+    let focus = typeof k0.focus === 'number' ? k0.focus : null;
 
     for (let i = 1; i < S.camKeys.length; i++) {
       const k = S.camKeys[i];
@@ -196,6 +206,11 @@ const D3 = (() => {
       if (k.look) look = [lerp(look[0], k.look[0], p), lerp(look[1], k.look[1], p), lerp(look[2], k.look[2], p)];
       if (k.fov != null) fov = lerp(fov, k.fov, p);
       if (k.drift != null) drift = lerp(drift, k.drift, p);
+      if (k.focus != null) {
+        const auto = dist3(pos, look);
+        const from = focus ?? auto;
+        focus = k.focus === 'look' ? (p >= 1 ? null : lerp(from, auto, p)) : lerp(from, k.focus, p);
+      }
     }
 
     // Gentle living breathing drift so static shots still feel cinematic (set drift: 0 for locked hold)
@@ -203,7 +218,54 @@ const D3 = (() => {
       pos[0] += Math.sin(t * 0.65) * drift;
       pos[1] += Math.cos(t * 0.85) * drift * 0.7;
     }
-    return { pos, look, fov, drift };
+    return { pos, look, fov, drift, focus };
+  }
+
+  // Time of the latest hard cut (dur: 0 camera key or stage switch) at or before t. The key light keeps one
+  // direction between cuts, so shadows don't swing during an orbit, and re-aims to the new view at each cut.
+  function lightAnchor(t) {
+    let a = 0;
+    for (let i = 1; i < S.camKeys.length; i++) {
+      const k = S.camKeys[i];
+      if ((k.dur ?? 0.9) <= 0 && k.at <= t && k.at > a) a = k.at;
+    }
+    for (const e of S.stageTimeline) if (e.at <= t && e.at > a) a = e.at;
+    return a;
+  }
+
+  // Camera-relative lighting, fog distances and focus for the frame (pos/look are the final camera values)
+  function updateRig(t, pos, look, focus) {
+    S.focusDist = focus ?? dist3(pos, look);
+    const L = S.lights;
+    if (!L) return;
+    if (L.fog && S.scene.fog) {
+      const d = Math.max(0.5, dist3(pos, look));
+      S.scene.fog.near = d * L.fog.near;
+      S.scene.fog.far = d * L.fog.far;
+    }
+    if (!L.follow) return;
+    const a = camera3DAt(lightAnchor(t), true);
+    const camAz = Math.atan2(a.pos[0] - a.look[0], a.pos[2] - a.look[2]);
+    const keyAz = camAz + L.keyAngle, el = L.keyElev, dist = 45;
+    const dir = S._vFwd.set(-Math.sin(keyAz) * Math.cos(el), -Math.sin(el), -Math.cos(keyAz) * Math.cos(el));
+    // Snap the shadow frustum centre to its texel grid (in light space) so shadow edges don't crawl as the camera moves
+    const right = S._vRight.crossVectors(dir, S._v3.set(0, 1, 0)).normalize();
+    const up = S._vUp.crossVectors(right, dir).normalize();
+    const texel = (L.span * 2) / L.key.shadow.mapSize.x;
+    const lx = Math.round((look[0] * right.x + look[1] * right.y + look[2] * right.z) / texel) * texel;
+    const ly = Math.round((look[0] * up.x + look[1] * up.y + look[2] * up.z) / texel) * texel;
+    const lz = look[0] * dir.x + look[1] * dir.y + look[2] * dir.z;
+    const tx = right.x * lx + up.x * ly + dir.x * lz;
+    const ty = right.y * lx + up.y * ly + dir.y * lz;
+    const tz = right.z * lx + up.z * ly + dir.z * lz;
+    L.key.target.position.set(tx, ty, tz);
+    L.key.position.set(tx - dir.x * dist, ty - dir.y * dist, tz - dir.z * dist);
+    L.key.target.updateMatrixWorld();
+    // Rim light from behind the subject, on the side opposite the key
+    const rimAz = camAz + Math.PI - L.keyAngle * 0.6, rimEl = 0.5;
+    L.rim.position.set(tx + Math.sin(rimAz) * Math.cos(rimEl) * dist, ty + Math.sin(rimEl) * dist, tz + Math.cos(rimAz) * Math.cos(rimEl) * dist);
+    L.rim.target.position.set(tx, ty, tz);
+    L.rim.target.updateMatrixWorld();
   }
 
   function applyCamera(t, shake = { x: 0, y: 0, z: 0 }, allowBlur = true) {
@@ -229,6 +291,7 @@ const D3 = (() => {
     }
     S.camera.lookAt(lx, ly, lz);
     S.camera.updateMatrixWorld();
+    updateRig(t, [px, py, pz], [lx, ly, lz], c.focus);
     return c;
   }
 
@@ -252,8 +315,14 @@ const D3 = (() => {
       underground: { bg: '#5B6267', hemiSky: '#D7E7F5', hemiGnd: '#3D4449', hemiInt: 0.85, keyCol: '#FFF7EB', keyInt: 1.7, keyPos: [10, 18, 20], rimCol: '#3AA0E8', rimInt: 0.7 },
       night: { bg: '#0F172A', hemiSky: '#3B5998', hemiGnd: '#111827', hemiInt: 0.55, keyCol: '#93C5FD', keyInt: 1.3, keyPos: [12, 20, 14], rimCol: '#F5B83D', rimInt: 0.65 },
     };
-    const cfg = Object.assign({}, presets[preset] || presets.day, opts);
+    // Modern look: much less fill so the shadow side of every form reads, a stronger key that follows the camera
+    // (side light at keyAngle from the view direction), and distance fog. legacy: true restores the old flat setup.
+    const legacy = !!opts.legacy;
+    const base = presets[preset] || presets.day;
+    const modern = legacy ? {} : { hemiInt: base.hemiInt * 0.55, keyInt: base.keyInt * 1.3, rimInt: base.rimInt * 1.25 };
+    const cfg = Object.assign({}, base, modern, opts);
     S.scene.background = new THREE.Color(cfg.bg);
+    S.scene.environmentIntensity = opts.envIntensity ?? (legacy ? 0.35 : 0.2);
 
     const group = new THREE.Group();
     group.name = 'studioLights';
@@ -267,20 +336,33 @@ const D3 = (() => {
     const span = opts.shadowSpan || 22;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.near = 1;
-    key.shadow.camera.far = 90;
+    key.shadow.camera.far = legacy ? 90 : 120;
     key.shadow.camera.left = -span;
     key.shadow.camera.right = span;
     key.shadow.camera.top = span;
     key.shadow.camera.bottom = -span;
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.03;
-    group.add(key);
+    group.add(key, key.target);
 
     const rim = new THREE.DirectionalLight(cfg.rimCol, cfg.rimInt);
     rim.position.set(-cfg.keyPos[0] * 0.8, cfg.keyPos[1] * 0.5, -cfg.keyPos[2] * 0.7);
-    group.add(rim);
+    group.add(rim, rim.target);
 
     S.scene.add(group);
+
+    const follow = legacy ? false : opts.follow ?? true;
+    const deg = Math.PI / 180;
+    let fog = null;
+    if (!legacy && opts.fog !== false) {
+      const fo = typeof opts.fog === 'object' ? opts.fog : {};
+      fog = { near: fo.near ?? 1.8, far: fo.far ?? 10 };
+      S.scene.fog = new THREE.Fog(fo.color || cfg.bg, 20, 80);
+    } else {
+      S.scene.fog = null;
+    }
+    S.lights = { group, hemi, key, rim, cfg, follow, span, fog,
+      keyAngle: (opts.keyAngle ?? 75) * deg, keyElev: (opts.keyElev ?? 48) * deg };
     return { group, hemi, key, rim, cfg };
   }
 
@@ -512,6 +594,12 @@ const D3 = (() => {
           g.fillStyle = `rgba(${v},${v},${v},${(0.08 + rand() * 0.14).toFixed(2)})`;
           g.fillRect(rand() * n, rand() * n, 1.5 + rand() * 2.5, 1.5 + rand() * 2.5);
         }
+        // fine aggregate grain, so close-ups read as a surface rather than painted blotches
+        for (let i = 0; i < 5200; i++) {
+          const v = rand() > 0.5 ? 40 : 255;
+          g.fillStyle = `rgba(${v},${v},${v},${(0.04 + rand() * 0.07).toFixed(2)})`;
+          g.fillRect(rand() * n, rand() * n, 1, 1);
+        }
       }, { repeat, clone });
     },
 
@@ -540,6 +628,46 @@ const D3 = (() => {
       }, { repeat, clone });
     },
 
+    // Grayscale multi-scale grain for roughnessMap / bumpMap (mid = average grey, amp = variation)
+    grain({ seed = 5, repeat = [2, 2], mid = 160, amp = 60, blobs = 70, dots = 2600, clone = false } = {}) {
+      const key = `grain_${seed}_${repeat}_${mid}_${amp}_${blobs}_${dots}`;
+      return makeCanvasTex(key, 512, (g, n) => {
+        const rand = seededRand(seed);
+        g.fillStyle = `rgb(${mid},${mid},${mid})`;
+        g.fillRect(0, 0, n, n);
+        for (let i = 0; i < blobs; i++) {
+          const x = rand() * n, y = rand() * n, r = 18 + rand() * 70;
+          const v = Math.round(mid + (rand() - 0.5) * amp);
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`);
+          gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+          g.fillStyle = gr;
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        for (let i = 0; i < dots; i++) {
+          const v = Math.round(mid + (rand() - 0.5) * amp * 1.6);
+          g.fillStyle = `rgb(${v},${v},${v})`;
+          g.fillRect(rand() * n, rand() * n, 1 + rand() * 2.5, 1 + rand() * 2.5);
+        }
+      }, { repeat, srgb: false, clone });
+    },
+
+    // Matching { map, roughnessMap, bumpMap } for a surface kind (same seed and repeat, so they line up)
+    set(kind = 'concrete', { seed = 7, repeat = [2, 2], color, clone = false } = {}) {
+      const o = { seed, repeat, clone };
+      if (color) o.base = color;
+      const map = kind === 'rock' ? tex.bedrock(o).map
+        : kind === 'soil' ? tex.soil(o)
+        : kind === 'metal' ? tex.metal(o)
+        : kind === 'water' ? tex.water(o)
+        : kind === 'brick' ? tex.brick(o)
+        : tex.concrete(o);
+      const rough = { concrete: [190, 70], rock: [205, 60], soil: [225, 40], metal: [95, 70], water: [30, 20], brick: [200, 60] }[kind] || [170, 60];
+      const roughnessMap = tex.grain({ seed: seed + 3, repeat, mid: rough[0], amp: rough[1], clone });
+      const bumpMap = kind === 'rock' ? tex.bedrock(o).bumpMap : tex.grain({ seed: seed + 9, repeat, mid: 128, amp: 90, blobs: 40, dots: 4200, clone });
+      return { map, roughnessMap, bumpMap };
+    },
+
     // Radial glow texture for sprites
     glow(col = '#4CC3FF') {
       const key = `glow_${col}`;
@@ -556,8 +684,80 @@ const D3 = (() => {
     },
   };
 
+  // Box with rounded edges (algorithm of three/examples RoundedBoxGeometry, MIT). Edges catch a highlight,
+  // which is what makes stylized props read as solid objects instead of flat cards.
+  function roundBoxGeometry(w = 1, h = 1, d = 1, { radius = 0.08, segments = 3 } = {}) {
+    const seg = Math.max(1, segments) * 2 + 1;
+    const r = Math.min(w / 2, h / 2, d / 2, radius);
+    const geo = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg).toNonIndexed();
+    const pos = geo.attributes.position.array, nor = geo.attributes.normal.array, uv = geo.attributes.uv.array;
+    const box = new THREE.Vector3(w / 2 - r, h / 2 - r, d / 2 - r);
+    const p = new THREE.Vector3(), n = new THREE.Vector3();
+    const half = 0.5 / seg, faceLen = pos.length / 6;
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) {
+      p.fromArray(pos, i);
+      n.set(p.x - Math.sign(p.x) * half, p.y - Math.sign(p.y) * half, p.z - Math.sign(p.z) * half).normalize();
+      const x = box.x * Math.sign(p.x) + n.x * r, y = box.y * Math.sign(p.y) + n.y * r, z = box.z * Math.sign(p.z) + n.z * r;
+      pos[i] = x; pos[i + 1] = y; pos[i + 2] = z;
+      nor[i] = n.x; nor[i + 1] = n.y; nor[i + 2] = n.z;
+      // planar UV per face (BoxGeometry order: +x, -x, +y, -y, +z, -z), 0..1 across the face
+      const side = Math.floor(i / faceLen);
+      if (side < 2) { uv[j] = (side === 0 ? -z : z) / d + 0.5; uv[j + 1] = y / h + 0.5; }
+      else if (side < 4) { uv[j] = x / w + 0.5; uv[j + 1] = (side === 2 ? -z : z) / d + 0.5; }
+      else { uv[j] = (side === 4 ? x : -x) / w + 0.5; uv[j + 1] = y / h + 0.5; }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return geo;
+  }
+
+  // Material presets with matching colour, roughness and bump maps. kind: concrete | rock | soil | metal |
+  // plastic | water | brick. opts: { color, seed, repeat, bump, textured: false, clone, ...any material property }
+  function mat(kind = 'concrete', opts = {}) {
+    const { color, seed = 7, repeat = [2, 2], bump, textured = true, clone = false, ...props } = opts;
+    if (kind === 'plastic') {
+      return new THREE.MeshPhysicalMaterial(Object.assign({
+        color: color || '#E8E4DC', roughness: 0.42, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35,
+      }, props));
+    }
+    if (kind === 'water') {
+      const m = new THREE.MeshPhysicalMaterial(Object.assign({
+        color: color || '#2F8FD0', roughness: 0.07, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08,
+        envMapIntensity: 1.6, transparent: true, opacity: 0.9,
+      }, props));
+      if (textured) m.map = tex.water({ seed, repeat, clone, ...(color ? { base: color } : {}) });
+      return m;
+    }
+    const defaults = {
+      concrete: { roughness: 1, metalness: 0, bumpScale: 0.6 },
+      rock: { roughness: 1, metalness: 0, bumpScale: 1.4 },
+      soil: { roughness: 1, metalness: 0, bumpScale: 1.0 },
+      brick: { roughness: 1, metalness: 0, bumpScale: 0.8 },
+      metal: { roughness: 0.75, metalness: 0.85, bumpScale: 0.25 },
+    }[kind] || { roughness: 1, metalness: 0, bumpScale: 0.6 };
+    const m = new THREE.MeshStandardMaterial(Object.assign({}, defaults, bump != null ? { bumpScale: bump } : {}, props));
+    if (textured) {
+      const s = tex.set(kind, { seed, repeat, color, clone });
+      Object.assign(m, { map: s.map, roughnessMap: s.roughnessMap, bumpMap: s.bumpMap });
+    } else if (color) {
+      m.color.set(color);
+    }
+    m.needsUpdate = true;
+    return m;
+  }
+
   // ---------- Reusable 3D Diorama Builders ----------
   const make = {
+    // Rounded-edge box mesh: roundBox(w, h, d, { radius, segments, material, shadow })
+    roundBox(w = 1, h = 1, d = 1, { radius = 0.08, segments = 3, material = null, shadow = true } = {}) {
+      const mesh = new THREE.Mesh(roundBoxGeometry(w, h, d, { radius, segments }), material || mat('plastic'));
+      mesh.castShadow = shadow;
+      mesh.receiveShadow = true;
+      return mesh;
+    },
+    roundBoxGeometry,
+
     // Soft glowing billboard sprite (underground water pockets, nodes, highlights)
     glowSprite(col = '#48C2FF', w = 3, h = 1.6, opacity = 0.8) {
       const mat = new THREE.SpriteMaterial({
@@ -869,7 +1069,7 @@ const D3 = (() => {
       map.wrapT = THREE.ClampToEdgeWrapping;
       const mesh = new THREE.Mesh(
         new THREE.SphereGeometry(radius, 24, 18),
-        new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false, fog: false })
       );
       mesh.renderOrder = -10;
       return mesh;
@@ -1208,9 +1408,210 @@ const D3 = (() => {
     },
   };
 
+  // ---------- Post-processing: depth AO, depth-of-field + tilt-shift, grade, vignette ----------
+  // No EffectComposer in the offline bundle, so this is a small two-pass pipeline. Deterministic: fixed sample
+  // kernels and a screen-fixed noise pattern (no temporal jitter), so a frame depends on t only.
+  const POST_DEFAULTS = {
+    ao: { strength: 0.9, radius: 0.55, bias: 0.02 },
+    dof: { focus: 'look', range: 0.45, maxBlur: 7, tilt: 0.55, band: 0.24 },
+    vignette: 0.28,
+    grade: { sat: 1.0, contrast: 1.04, warmth: 0.012 },
+  };
+
+  const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+  const AO_FRAG = `
+    #include <packing>
+    #define KS 16
+    uniform sampler2D tDepth;
+    uniform vec2 resolution;
+    uniform float cameraNear, cameraFar, radius, bias;
+    uniform mat4 proj, projInv;
+    uniform vec3 kernel[KS];
+    varying vec2 vUv;
+    vec3 viewPos(vec2 uv) {
+      float d = texture2D(tDepth, uv).x;
+      vec4 v = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+      return v.xyz / v.w;
+    }
+    void main() {
+      float d = texture2D(tDepth, vUv).x;
+      if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
+      vec2 px = 2.0 / resolution;
+      vec3 P = viewPos(vUv);
+      vec3 Pr = viewPos(vUv + vec2(px.x, 0.0)), Pl = viewPos(vUv - vec2(px.x, 0.0));
+      vec3 Pu = viewPos(vUv + vec2(0.0, px.y)), Pd = viewPos(vUv - vec2(0.0, px.y));
+      vec3 dx = abs(Pr.z - P.z) < abs(P.z - Pl.z) ? Pr - P : P - Pl;
+      vec3 dy = abs(Pu.z - P.z) < abs(P.z - Pd.z) ? Pu - P : P - Pd;
+      vec3 N = normalize(cross(dx, dy));
+      float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      float ang = ign * 6.2831853;
+      vec3 rv = vec3(cos(ang), sin(ang), 0.0);
+      vec3 T = normalize(rv - N * dot(rv, N));
+      mat3 TBN = mat3(T, cross(N, T), N);
+      float occ = 0.0;
+      for (int i = 0; i < KS; i++) {
+        vec3 Sp = P + (TBN * kernel[i]) * radius;
+        vec4 o = proj * vec4(Sp, 1.0);
+        vec2 suv = o.xy / o.w * 0.5 + 0.5;
+        float sz = perspectiveDepthToViewZ(texture2D(tDepth, suv).x, cameraNear, cameraFar);
+        float range = smoothstep(0.0, 1.0, radius / max(1e-4, abs(P.z - sz)));
+        occ += (sz >= Sp.z + bias ? 1.0 : 0.0) * range;
+      }
+      gl_FragColor = vec4(vec3(1.0 - occ / float(KS)), 1.0);
+    }`;
+
+  const COMP_FRAG = `
+    #include <packing>
+    #define DN 28
+    uniform sampler2D tColor, tDepth, tAO;
+    uniform vec2 resolution;
+    uniform float cameraNear, cameraFar;
+    uniform float focus, range, maxBlur, tilt, band;
+    uniform float aoStrength, vignette, sat, contrast, warmth;
+    varying vec2 vUv;
+    float linZ(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, cameraNear, cameraFar); }
+    float coc(vec2 uv) {
+      float c = clamp(abs(linZ(uv) - focus) / max(1e-3, focus * range), 0.0, 1.0);
+      float tl = tilt * smoothstep(band, 0.5, abs(uv.y - 0.5));
+      return max(c, tl) * maxBlur;
+    }
+    void main() {
+      float c0 = coc(vUv);
+      vec3 acc = texture2D(tColor, vUv).rgb;
+      float wsum = 1.0;
+      if (c0 > 0.35) {
+        for (int i = 0; i < DN; i++) {
+          float r = sqrt((float(i) + 0.5) / float(DN));
+          float a = float(i) * 2.39996323;
+          vec2 u = vUv + vec2(cos(a), sin(a)) * r * c0 / resolution;
+          float w = clamp(coc(u) - r * c0 + 1.0, 0.0, 1.0);
+          acc += texture2D(tColor, u).rgb * w;
+          wsum += w;
+        }
+      }
+      vec3 col = acc / wsum;
+      if (aoStrength > 0.0) {
+        float z0 = linZ(vUv), ao = 0.0, aw = 0.0;
+        vec2 st = 2.0 / resolution;
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+          vec2 u = vUv + vec2(float(x), float(y)) * st;
+          float w = exp(-abs(linZ(u) - z0) / (0.02 * z0 + 1e-3));
+          ao += texture2D(tAO, u).r * w;
+          aw += w;
+        }
+        ao = ao / max(aw, 1e-4);
+        col *= mix(1.0, ao, aoStrength * (1.0 - clamp(c0 / max(maxBlur, 1e-3), 0.0, 1.0) * 0.6));
+      }
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      vec3 g = gl_FragColor.rgb;
+      float l = dot(g, vec3(0.2126, 0.7152, 0.0722));
+      g = mix(vec3(l), g, sat);
+      g = (g - 0.5) * contrast + 0.5;
+      g += vec3(warmth, warmth * 0.35, -warmth);
+      float vd = length(vUv - 0.5) / 0.7071;
+      g *= 1.0 - vignette * smoothstep(0.5, 1.0, vd);
+      gl_FragColor = vec4(clamp(g, 0.0, 1.0), 1.0);
+    }`;
+
+  function setupPost(w, h) {
+    const rt = new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType,
+      samples: 4,
+      depthTexture: new THREE.DepthTexture(w, h),
+    });
+    const aoRT = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { type: THREE.UnsignedByteType });
+    const rand = seededRand(907);
+    const kernel = Array.from({ length: 16 }, (_, i) => {
+      const v = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 0.85 + 0.15).normalize();
+      const s = i / 16;
+      return v.multiplyScalar(rand() * (0.1 + 0.9 * s * s) + 0.08);
+    });
+    const shared = {
+      tDepth: { value: rt.depthTexture },
+      resolution: { value: new THREE.Vector2(w, h) },
+      cameraNear: { value: 0.1 },
+      cameraFar: { value: 400 },
+    };
+    const aoMat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: AO_FRAG, depthTest: false, depthWrite: false, toneMapped: false,
+      uniforms: Object.assign({}, shared, {
+        radius: { value: 0.5 }, bias: { value: 0.02 },
+        proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() },
+        kernel: { value: kernel },
+      }),
+    });
+    const compMat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: COMP_FRAG, depthTest: false, depthWrite: false,
+      uniforms: Object.assign({}, shared, {
+        tColor: { value: rt.texture }, tAO: { value: aoRT.texture },
+        focus: { value: 10 }, range: { value: 0.45 }, maxBlur: { value: 7 }, tilt: { value: 0.5 }, band: { value: 0.24 },
+        aoStrength: { value: 0.9 }, vignette: { value: 0.28 },
+        sat: { value: 1.06 }, contrast: { value: 1.05 }, warmth: { value: 0.015 },
+      }),
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), aoMat);
+    quad.frustumCulled = false;
+    const quadScene = new THREE.Scene();
+    quadScene.add(quad);
+    S.post = { enabled: true, cfg: JSON.parse(JSON.stringify(POST_DEFAULTS)), rt, aoRT, aoMat, compMat, quad, quadScene,
+      quadCam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+  }
+
+  // D3.post(false) turns the pass off (plain render); D3.post({ ao, dof, vignette, grade }) overrides parts.
+  // ao: { strength 0-1.5, radius (world units), bias } | false; dof: { focus: 'look' | number, range (fraction of
+  // focus distance that stays sharp), maxBlur (px), tilt 0-1 (miniature blur at top/bottom), band } | false.
+  function post(opts) {
+    if (!S.post) throw new Error('D3.post() must be called inside setup3D(D3, D)');
+    if (opts === false) { S.post.enabled = false; return; }
+    S.post.enabled = true;
+    const c = S.post.cfg;
+    if (!opts) return c;
+    if (opts.ao === false) c.ao.strength = 0; else if (opts.ao) Object.assign(c.ao, opts.ao);
+    if (opts.dof === false) { c.dof.maxBlur = 0; c.dof.tilt = 0; } else if (opts.dof) Object.assign(c.dof, opts.dof);
+    if (opts.vignette != null) c.vignette = opts.vignette;
+    if (opts.grade === false) c.grade = { sat: 1, contrast: 1, warmth: 0 }; else if (opts.grade) Object.assign(c.grade, opts.grade);
+    return c;
+  }
+
   function present() {
     if (!S.active) return;
-    S.renderer.render(S.scene, S.camera);
+    const P = S.post;
+    if (P && P.enabled) {
+      const r = S.renderer, cam = S.camera, c = P.cfg;
+      r.setRenderTarget(P.rt);
+      r.render(S.scene, cam);
+      const au = P.aoMat.uniforms, cu = P.compMat.uniforms;
+      au.cameraNear.value = cam.near;
+      au.cameraFar.value = cam.far;
+      if (c.ao.strength > 0) {
+        au.radius.value = c.ao.radius;
+        au.bias.value = c.ao.bias;
+        au.proj.value.copy(cam.projectionMatrix);
+        au.projInv.value.copy(cam.projectionMatrixInverse);
+        P.quad.material = P.aoMat;
+        r.setRenderTarget(P.aoRT);
+        r.render(P.quadScene, P.quadCam);
+      }
+      cu.focus.value = typeof c.dof.focus === 'number' ? c.dof.focus : S.focusDist;
+      cu.range.value = c.dof.range;
+      cu.maxBlur.value = c.dof.maxBlur;
+      cu.tilt.value = c.dof.tilt;
+      cu.band.value = c.dof.band;
+      cu.aoStrength.value = c.ao.strength;
+      cu.vignette.value = c.vignette;
+      cu.sat.value = c.grade.sat;
+      cu.contrast.value = c.grade.contrast;
+      cu.warmth.value = c.grade.warmth;
+      P.quad.material = P.compMat;
+      r.setRenderTarget(null);
+      r.render(P.quadScene, P.quadCam);
+    } else {
+      S.renderer.setRenderTarget(null);
+      S.renderer.render(S.scene, S.camera);
+    }
     // Ensure GPU finishes before Chromium screenshot captures the WebGL buffer
     const gl = S.renderer.getContext();
     if (gl && gl.finish) gl.finish();
@@ -1237,6 +1638,7 @@ const D3 = (() => {
       }
       S.camera.lookAt(l[0], l[1], l[2]);
       S.camera.updateMatrixWorld();
+      updateRig(t, p, l, base.focus);
     } else {
       applyCamera(t, { x: 0, y: 0, z: 0 }, false);
     }
@@ -1284,7 +1686,9 @@ const D3 = (() => {
     studioLights,
     tex,
     make,
+    mat,
     anim,
+    post,
     present,
     render,
     renderThumb,

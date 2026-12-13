@@ -401,6 +401,67 @@ def loudnorm_filter(wav, target=-14):
             f":measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
 
 
+def depth_warnings(samples, cuts, end):
+    """3D depth QA from camera samples (every 0.25 s, no drift): lens, lateral motion, elevation."""
+    if len(samples) < 2:
+        return []
+    warn = []
+    tele = sum(1 for s in samples if s["fov"] < 45) / len(samples)
+    if tele > 0.3:
+        warn.append(f"lens: fov < 45 for {tele * 100:.0f}% of the video; telephoto flattens depth, use fov 48-60")
+
+    # lateral share of camera travel, per window between hard cuts (split into chunks of at most 4 s)
+    bounds = sorted({0.0, end, *[c for c in cuts if 0 < c < end]})
+    chunks = []
+    for a, b in zip(bounds, bounds[1:]):
+        n = max(1, math.ceil((b - a) / 4 - 1e-9))
+        chunks += [(a + (b - a) * i / n, a + (b - a) * (i + 1) / n) for i in range(n)]
+    sums = [[0.0, 0.0] for _ in chunks]  # [lateral, total]
+    for s0, s1 in zip(samples, samples[1:]):
+        t0, t1 = s0["t"], s1["t"]
+        if any(t0 < c <= t1 for c in cuts):
+            continue  # the jump across a hard cut is not camera motion
+        v = [b - a for a, b in zip(s0["pos"], s1["pos"])]
+        dist = math.sqrt(sum(x * x for x in v))
+        if dist < 1e-9:
+            continue
+        d = [(l0 + l1) / 2 - (p0 + p1) / 2 for p0, p1, l0, l1 in zip(s0["pos"], s1["pos"], s0["look"], s1["look"])]
+        dn = math.sqrt(sum(x * x for x in d)) or 1.0
+        par = sum(x * y / dn for x, y in zip(v, d))
+        lat = math.sqrt(max(0.0, dist * dist - par * par))
+        mid = (t0 + t1) / 2
+        for i, (a, b) in enumerate(chunks):
+            if a <= mid < b or (i == len(chunks) - 1 and mid >= b):
+                sums[i][0] += lat
+                sums[i][1] += dist
+                break
+    flagged = []
+    for (a, b), (lat, tot) in zip(chunks, sums):
+        if tot > 0.5 and lat / tot < 0.3:
+            if flagged and abs(flagged[-1][1] - a) < 1e-6:
+                fa, _, flat, ftot = flagged[-1]
+                flagged[-1] = (fa, b, flat + lat, ftot + tot)
+            else:
+                flagged.append((a, b, lat, tot))
+    for a, b, lat, tot in flagged:
+        warn.append(f"{a:.1f}-{b:.1f} s: camera only pushes in (lateral {lat / tot * 100:.0f}%); add truck/orbit for parallax")
+
+    # elevation of the camera above its look point
+    run = None
+    for s in [*samples, None]:
+        level = False
+        if s is not None:
+            dx, dy, dz = (p - l for p, l in zip(s["pos"], s["look"]))
+            level = math.degrees(math.atan2(dy, math.hypot(dx, dz))) < 8
+        if level:
+            run = (run[0] if run else s["t"], s["t"])
+        elif run:
+            if run[1] - run[0] > 3:
+                warn.append(f"{run[0]:.1f}-{run[1]:.1f} s: camera nearly level with subject; raise to 20-40 deg for a 3/4 diorama view")
+            run = None
+    return warn
+
+
 def check_report(data, qa):
     """Retention warnings worked out from the timeline alone (no frames are rendered)."""
     warn, total, heads = [], data["total"], qa["heads"]
@@ -412,15 +473,11 @@ def check_report(data, qa):
         first = f"{heads[0][0]:.1f} s" if heads else "never"
         warn.append(f"hook: first headline at {first}; show the question from frame 0 (headline + big subject)")
     if qa.get("is3d"):
-        chaps = qa.get("chapters", [])
-        if not chaps or chaps[0] > 0.5:
-            first_c = f"{chaps[0]:.1f} s" if chaps else "never"
-            warn.append(f"hook: first diorama kicker at {first_c}; start setChapters at t = 0")
         loop_dist = qa.get("camLoopDist", 0)
         if loop_dist > 1.2:
             warn.append(f"loop: 3D camera ends {loop_dist:.1f} units away from frame 0 pose; return smoothly to opening view")
     phase_n = qa.get("phaseCount", len(qa.get("chapters", [])))
-    if total > 75 and phase_n < 3:
+    if total > 75 and not qa.get("is3d") and phase_n < 3:
         warn.append(f"chapters: {phase_n} phase(s) for a {total:.0f} s Short; add 3-5 numbered phases to hold retention")
     scenes = data["scenes"]
     for i, sc in enumerate(scenes):
@@ -434,11 +491,26 @@ def check_report(data, qa):
             if gap > 1.4:
                 warn.append(f"{prev['t'] + prev['d']:.1f} s: {gap:.1f} s without voice before line {i + 1}; lower its 'hold' or fill it with a beat")
     end = qa["outroAt"]
-    events = sorted({0.0, end, *[x for h in heads for x in h], *[x for c in qa["cams"] for x in c], *qa["chapters"]})
-    events = [e for e in events if e <= end]
-    for a, b in zip(events, events[1:]):
-        if b - a > 7:
-            warn.append(f"{a:.1f}-{b:.1f} s: {b - a:.1f} s without a camera move, headline or chapter change; add a beat")
+    if qa.get("is3d"):
+        spans = sorted((max(0.0, a), min(end, b)) for a, b in qa["cams"] if b - a > 0.05 and b > 0 and a < end)
+        merged = []
+        for a, b in spans:
+            if merged and a <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+            else:
+                merged.append((a, b))
+        cur = 0.0
+        for a, b in [*merged, (end, end)]:
+            if a - cur > 2.5:
+                warn.append(f"{cur:.1f}-{a:.1f} s: {a - cur:.1f} s with static 3D camera; chain continuous push/orbit/track motion (gaps <= 2.5 s)")
+            cur = max(cur, b)
+        warn += depth_warnings(qa.get("camSamples") or [], qa.get("camCuts") or [], end)
+    else:
+        events = sorted({0.0, end, *[x for h in heads for x in h], *[x for c in qa["cams"] for x in c], *qa["chapters"]})
+        events = [e for e in events if e <= end]
+        for a, b in zip(events, events[1:]):
+            if b - a > 7:
+                warn.append(f"{a:.1f}-{b:.1f} s: {b - a:.1f} s without a camera move, headline or chapter change; add a beat")
     print(f"check: {total:.1f} s, {len(scenes)} lines, end card {'on' if data.get('outro') else 'off'}")
     for w in warn:
         print("  - " + w)
@@ -571,6 +643,8 @@ def main():
     if "narasi" in args[1:]:
         export_narration(topic, script)
         return
+    if os.environ.get("TTS_PROVIDER") == "draft" and not any(k in args[1:] for k in ("check", "preview", "thumb")):
+        raise SystemExit("TTS_PROVIDER=draft is for check/preview/thumb only; provide voice/full.* before full render")
     BUILD = ROOT / "build" / topic
     BUILD.mkdir(parents=True, exist_ok=True)
     OUT = ROOT / "output" / f"{topic}.mp4"

@@ -22,9 +22,9 @@ Use the canonical schema in `skills/diorama/SKILL.md`:
 ### Narrative Rules
 - **Write ONE flowing oral story first (Causal Chain, NOT fact-slides):** every phase must grow out of the previous phase's question or physical failure, linked with natural spoken connectors (`tapi`, `coba`, `nah`, `ternyata`, `makanya`) — never slide transitions (`Selanjutnya…`, `Keuntungan lainnya…`).
 - **Hook (< 2 s, line 1):** state the paradox/question immediately, matching the thumbnail title and visible in 3D from frame 0.
-- **VO for Ears, HUD for Eyes:** keep voice-over conversational with everyday physical analogies; put dense codes, standards, and formulas (`PM 60`, `EN 13674`, `R260`, `1.200 MPa`) on screen in HUD cards & `cite` pills instead of reading them all aloud.
+- **VO for Ears, 3D Visuals for Eyes:** keep voice-over conversational with everyday physical analogies; put dense codes, formulas, and citations in `sources.md` and `meta.md` (`Sumber:`) — **never** add 2D HUD cards or `cite()` boxes over the clean video screen. Only concise physical 3D world signs (`D3.make.diegeticSign`) may be placed sparingly on 3D props when helpful.
 - **Mark 1–2 keywords per line** with `*stars*` (≤ 3 words per pair). Keep `hold` minimal (`0–0.25 s` only on big physical impacts).
-- **Closing CTA + Loop:** close with a callback to the opening image (seamless loop) + a warm comment-prompting CTA whose phrasing varies from the last 3 `diorama` videos (e.g., `"Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!"` — never `"Jangan lupa like dan subscribe"`).
+- **Closing CTA + Loop:** close with a callback to the opening image (seamless loop) + a warm spoken comment-prompting CTA whose phrasing varies from the last 3 `diorama` videos (e.g., `"Besok mau bahas *apa lagi*? Tulis di kolom komentar ya!"` — never `"Jangan lupa like dan subscribe"`).
 - **Prose Filter (Anti-Slop + Humanizer):** apply `antislop-copywriting` + `humanizer-indonesia` (register santai) when those skills are installed; always enforce these inline rules:
   - Zero textbook calques: `sehingga` → `jadi`, `sedangkan` → `sementara`/`tapi`, `memiliki` → `punya`, `melampaui` → `jauh di atas`, `merupakan`/`yaitu` → cut, `bertumpu pada` → `numpu di`, `menyalurkan` → `ngalirin`/`nyebar`.
   - Vary spoken sentence length (**4–12 words**); split heavy clauses; give sentences active actors.
@@ -34,12 +34,12 @@ Use the canonical schema in `skills/diorama/SKILL.md`:
 ## 3. Beat Plan (`topics/<id>/plan.md`)
 
 Write two sections (do **not** duplicate a 2D beat table):
-1. **`## Dunia`**: design **Stage-Cut 3D Stages (`P1`, `P2`, `P3`…)**, each centered cleanly at `(0, 0, 0)` with full 3-layer backgrounds (sky dome, terrain/walls, hero rigs — zero void and zero tiny distant miniatures). Specify transitions between stages (`cut` or `slide` blur) and any **3D diegetic labels** (`D3.make.diegeticSign`, e.g., `"SUMUR TUA"`, `"10 × 10 m"`). Remember: changing VO sentence ≠ changing stage — stay on the same living stage while physical actions progress, and only cut/slide when location or scale truly changes. (Stickman cameo is optional & low-priority.)
-2. **`## Peta Aksi` (Show What You Say — 2-Layer Continuous Motion):**
+1. **`## Dunia`**: design **lean Stage-Cut 3D Stages (`P1`, `P2`, `P3`…)** centered at `(0, 0, 0)` with full 3-layer backgrounds (sky dome, terrain/walls, focused hero rigs — zero void and zero 1,000-line static background clutter). Give genuinely distinct visual mechanisms or scale changes their own stage via `'cut'` or `'slide'` blur instead of toggling tiny add-ons on one static prop. Concise 3D diegetic plaques (`D3.make.diegeticSign`) may be attached to props sparingly; keep the 2D screen clean (**only subtitle + watermark**). (Stickman cameo is optional & low-priority.)
+2. **`## Peta Aksi` (Show What You Say — Continuous 3D Action & Camera Flow):**
    ```markdown
-   | Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak) | Kicker (eyebrow / title / tone) |
+   | Baris | Klausa Narasi | Aksi Fisik 3D Berproses | Gerak Sekunder / Partikel | Kata Pemicu (40% awal) | Kamera (Sudut + Gerak Dinamis) |
    ```
-   Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, memipih, menyebar, mengalir*) must map to a visible 3D actuator triggered in the **first 40%** of its sentence AND paired with continuous secondary mechanical feedback (`sparks`, `dustPuffs`, `heatVapor`, `rubbleBurst`, `flowArrows`, vibration, suspension bounce).
+   Every physical verb (*melindas, pecah, patah, penyok, retak, melentur, membal, menekan, merapat, mengunci, membelok, bergeser, mengalir*) must map to an **unmistakable close/medium 3D mechanical transformation** triggered in the **first 40%** of its sentence, continuing visibly across the beat (never a 0.5 s pop followed by stillness, and never a 5 cm micro-shift from afar), paired with secondary mechanical FX (`sparks`, `dustPuffs`, `heatVapor`, `rubbleBurst`, `flowAlong`) and **continuous camera motion** (no static holds > 2.5 s).
 
 ## 4. Estimate Duration (Do NOT Run Edge TTS)
 

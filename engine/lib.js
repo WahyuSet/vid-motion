@@ -1698,6 +1698,22 @@ function qaInfo() {
     const k = c.phase != null ? `p:${c.phase}` : `${c.eyebrow || ''}|${c.title || c.label || ''}`;
     if (!phaseKeys.length || phaseKeys[phaseKeys.length - 1] !== k) phaseKeys.push(k);
   }
+  // 3D depth QA: camera without drift every 0.25 s, plus hard cuts (dur: 0 keys, stage switches)
+  const camSamples = [], camCuts = [];
+  if (is3d) {
+    const r3 = v => Math.round(v * 1000) / 1000;
+    const end = D.outroAt || D.total;
+    let prevStage;
+    for (let i = 0; i * 0.25 <= end + 1e-9; i++) {
+      const t = r3(i * 0.25), c = D3.camera3DAt(t, true);
+      camSamples.push({ t, fov: r3(c.fov), pos: c.pos.map(r3), look: c.look.map(r3) });
+      const st = D3.evalStage(t, false).stage;
+      if (i && st !== prevStage) camCuts.push(t);
+      prevStage = st;
+    }
+    for (const [a, b] of D3.qaCams()) if (b - a <= 1e-6 && a > 0) camCuts.push(r3(a));
+    camCuts.sort((a, b) => a - b);
+  }
   return {
     heads: HEADS.map(h => [h.at, h.outAt]),
     cams,
@@ -1706,6 +1722,7 @@ function qaInfo() {
     camLoopDist: is3d ? D3.qaCamLoop(D.total) : 0,
     outroAt: D.outroAt || D.total,
     is3d,
+    ...(is3d ? { camSamples, camCuts } : {}),
   };
 }
 
